@@ -1,5 +1,6 @@
 'use client';
 
+import { DEFAULT_POINTS } from '@/lib/problemSteps';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useQuery } from '@tanstack/react-query';
@@ -45,7 +46,7 @@ export function AcceptForm({ detail, onDone }: { detail: SuggestionDetail; onDon
     const [rows, setRows] = useState<Row[]>(() => {
         const problems = problem ? [problem] : exam?.problems ?? [];
         const codes = codesOf(problems.map(p => p.name));
-        return problems.map((p, i) => ({ code: codes[i], name: p.name, points: '1', pages: '' }));
+        return problems.map((p, i) => ({ code: codes[i], name: p.name, points: String(DEFAULT_POINTS), pages: '' }));
     });
     const [group, setGroup] = useState('');
     const [slug, setSlug] = useState(() => organization?.slug ?? (exam ? slugify(exam.name) : ''));

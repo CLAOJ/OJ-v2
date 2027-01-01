@@ -22,12 +22,6 @@ export function formatTime(seconds: number): string {
     return `${mins}m ${secs}s`;
 }
 
-/** Time limit in seconds → "1.50s"; null when the value is missing. */
-export function formatLimitSeconds(seconds: number | null | undefined): string | null {
-    if (typeof seconds !== 'number' || !Number.isFinite(seconds)) return null;
-    return `${seconds.toFixed(2)}s`;
-}
-
 /**
  * Problem memory limit in KB → "512 MB" / "512 KB". Sub-megabyte values stay
  * in KB (v1 shows them so) and non-integers keep one decimal.

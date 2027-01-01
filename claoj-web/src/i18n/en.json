@@ -3496,9 +3496,7 @@
       "loadDetailFailed": "Could not load tag details"
     },
     "problems": {
-      "createdPublic": "Problem created and public. Now add its tests.",
-      "createdNext": "Problem created, still hidden. Now add its tests.",
-      "importPolygon": "Import from Polygon",
+      "createdNext": "Problem created, hidden for now. Next: category and limits.",
       "createError": "Could not create the problem.",
       "title": "Problems",
       "subtitle": "Manage problems and their settings",
@@ -3549,11 +3547,9 @@
       "cloneSuccess": "Problem cloned: {name} ({code})",
       "cloneError": "Could not clone problem",
       "createTitle": "Create Problem",
-      "createSubtitle": "Fill in the statement first; the tests come in the next step.",
+      "createSubtitle": "Write the statement first. Limits, tests and sample code come in the next parts.",
       "loadingProblem": "Loading problem...",
       "loadFailed": "Could not load the problem.",
-      "editProblemTitle": "Edit Problem",
-      "manageDataLink": "Manage Data",
       "diffLink": "Submission Diff",
       "diffTitle": "Compare submissions for {name}",
       "diffSubtitle": "Per-test-case results for {code}. Select two submissions to diff their source.",
@@ -3611,7 +3607,6 @@
       "codeHint": "1 to 28 letters, digits or _.",
       "name": "Problem name",
       "points": "Score on the site",
-      "pointsHint": "What solving the problem adds to a user's score on CLAOJ. This is not the sum of the subtask points.",
       "group": "Group",
       "groupDefault": "Default group",
       "languages": "Allowed languages",
@@ -3658,7 +3653,8 @@
         "no_language": "Choose at least one language that still exists on the site.",
         "bad_limits": "The limits in the package cannot be used. CLAOJ needs 0.001 to 60 seconds and at least 1 MB of memory.",
         "bad_options": "Some values cannot be used. Check that the name is not too long, the score is above 0 and the group still exists."
-      }
+      },
+      "seconds": "{seconds} s"
     },
     "problemData": {
       "removeGradingFile": "Delete {name}? If grading uses it, the problem goes back to the standard checker or grader.",
@@ -3674,11 +3670,6 @@
       "customCheckerCompiled": "custom (bridged: your checker file)",
       "checkerFileCompiled": "Checker file (such as .cpp)",
       "sandboxOnly": "You can upload checkers, interactors and graders written in C, C++, Pascal or Java. Python checkers and custom_judge run outside the sandbox of the judges, so ask the administrators of CLAOJ to set those.",
-      "title": "Problem Data Management",
-      "testCasesTab": "Test Cases ({count})",
-      "filesTab": "Files",
-      "configTab": "Configuration",
-      "pdfTab": "PDF Statement",
       "uploadSectionTitle": "Upload Test Cases",
       "singleModeButton": "Single Test Case",
       "batchModeButton": "Batch Upload (ZIP)",
@@ -3809,7 +3800,8 @@
         "dependency_order": "A subtask stands before one that it needs. Move it down and save again.",
         "tests_changed": "The tests were changed somewhere else. Press \"Discard\" to load them again, then reorder.",
         "subtask_order": "In this order a test would enter or leave a subtask, or a subtask would fall apart. Move it back and save again."
-      }
+      },
+      "testCasesTab": "Tests ({count})"
     },
     "submissions": {
       "title": "Submissions",
@@ -4816,12 +4808,9 @@
     },
     "problemForm": {
       "organizationFixed": "Only members of {name} can see this problem.",
-      "settingsTitle": "Settings",
-      "isPublicLabel": "Public (visible to users)",
       "partialLabel": "Partial scoring",
       "manuallyManagedLabel": "Manually managed",
       "pdfUrlLabel": "PDF URL (optional)",
-      "basicInformation": "Basic Information",
       "problemCodeLabel": "Problem Code *",
       "problemCodePlaceholder": "e.g., SAMPLE",
       "problemCodeRequired": "Problem code is required",
@@ -4839,11 +4828,10 @@
       "pointsLabel": "Points *",
       "timeLimitLabel": "Time Limit (seconds) *",
       "memoryLimitLabel": "Memory Limit (MB) *",
-      "peopleTitle": "People",
+      "peopleTitle": "Curators and testers",
       "suggesterLabel": "Suggester",
       "curatorsLabel": "Curators",
       "testersLabel": "Testers",
-      "publishingTitle": "Publishing",
       "dateLabel": "Date of publishing",
       "licenseLabel": "License",
       "licenseNoneOption": "No license",
@@ -4866,7 +4854,6 @@
       "ogImageLabel": "OG image URL",
       "summaryLabel": "Summary",
       "summaryPlaceholder": "Short summary shown in problem lists and previews...",
-      "accessTitle": "Access",
       "privateToOrgLabel": "Private to organizations",
       "organizationsLabel": "Organizations",
       "bannedUsersLabel": "Banned users",
@@ -4900,12 +4887,10 @@
       "exampleNoteAriaLabel": "Explanation of example {number}",
       "legacySplitHint": "This statement was split automatically; check it before saving.",
       "markdownFallbackHint": "This statement has a part the splitter did not recognise, so it is open as Markdown.",
-      "submitSave": "Saving...",
-      "submitUpdate": "Update Problem",
       "submitCreate": "Create Problem",
       "codeHint": "Filled in from the name; you can change it. Up to 28 letters, digits or _.",
       "statementRequired": "Write a statement, or choose \"The statement is a PDF\".",
-      "statementRequiredEdit": "Write a statement, or upload a PDF on the test data page.",
+      "statementRequiredEdit": "Enter the statement, or upload a PDF under \"Statement as a PDF\".",
       "pdfLaterLabel": "The statement is a PDF that I upload right after creating the problem",
       "dateInvalid": "Enter a full date and time, or clear it.",
       "notSaved": "Could not save. Check your connection and try again.",
@@ -4916,7 +4901,6 @@
         "code_prefix": "Problem codes of the organization start with \"{prefix}\", followed by letters, digits or _, at most 28 characters.",
         "name_long": "A name has at most 100 characters.",
         "statement_missing": "Write a statement, or choose \"The statement is a PDF\".",
-        "statement_public": "A problem without a statement cannot be public yet. Untick \"Public\", create it, then upload the PDF.",
         "points": "Enter 0 or more points.",
         "time_limit": "Enter 0.001 to 60 seconds, down to the millisecond (3 decimals).",
         "memory_limit": "Enter at least 1 MB.",
@@ -4926,9 +4910,12 @@
         "og_image_long": "The image address has at most 150 characters.",
         "organization_private": "The organization is a private group, so its problems, contests and settings cannot be made public. Turn off private group first.",
         "code_judging": "Submissions are still being judged, so the code cannot change yet. Save again when they finish.",
-        "public_denied": "You may not make this problem public. Untick \"Public\" and save again."
+        "public_denied": "You may not make this problem public.",
+        "not_ready": "Something is missing, so the problem cannot be public yet. See \"Must fix\".",
+        "language_limit": "The own limit of a language is not valid: time from 0.001 to 60 seconds, memory at least 1 MB."
       },
-      "statementRequiredNow": "Write a statement."
+      "statementRequiredNow": "Write a statement.",
+      "languageLimitsLabel": "Own limits per language"
     },
     "burst": {
       "title": "Burst flags",
@@ -5238,6 +5225,129 @@
     },
     "formErrors": {
       "title": "{count, plural, one {Not saved: # error to fix} other {Not saved: # errors to fix}}"
+    },
+    "problemSteps": {
+      "label": "Parts of the problem",
+      "parts": {
+        "statement": "Statement",
+        "settings": "Category & limits",
+        "tests": "Tests",
+        "sample": "Sample code",
+        "publish": "Check & publish"
+      },
+      "purpose": {
+        "statement": "What the solver reads: the name, the statement and its examples.",
+        "settings": "How hard the problem is, and the limits it is judged with.",
+        "tests": "The data that submissions are judged on. Each test has an input file and an output file. Changes here are saved at once.",
+        "sample": "Your own correct solution, judged to prove that the tests and limits are right. Solvers do not see this part.",
+        "publish": "See whether the problem is ready and who may see it."
+      },
+      "states": {
+        "done": "Done",
+        "byHand": "Managed by hand",
+        "public": "Public",
+        "hidden": "Hidden",
+        "lacks_statement": "No statement",
+        "lacks_languages": "No language",
+        "lacks_tests": "No tests",
+        "sample_none": "None yet",
+        "sample_new": "Not judged",
+        "sample_running": "Judging",
+        "sample_outdated": "Judge again",
+        "sample_failed": "Not accepted",
+        "sample_language": "Language not allowed",
+        "sample_ok": "Accepted"
+      },
+      "next": {
+        "lacks_statement": "The problem has no statement.",
+        "lacks_languages": "No language is allowed, so nobody can submit.",
+        "lacks_tests": "The problem has no tests, so nobody can submit.",
+        "locked": "It is public, but submitting is locked.",
+        "sample_none": "There is no sample code, so the tests and limits are unproven.",
+        "sample_new": "The sample code has not been judged.",
+        "sample_running": "The sample code is being judged.",
+        "sample_outdated": "The tests, the limits or the code changed after the sample code was last judged.",
+        "sample_failed": "The sample code is not accepted. Check the code, the tests or the limits.",
+        "sample_language": "The language of the sample code is no longer allowed in this problem."
+      },
+      "nextDo": {
+        "statement": "Write the statement",
+        "settings": "Choose languages",
+        "tests": "Add tests",
+        "sample": "Open the sample code"
+      },
+      "points": {
+        "easyRange": "1-2",
+        "middleRange": "2-3",
+        "hardRange": "3-5",
+        "easy": "Introductory, basic",
+        "middle": "Advanced, provincial and regional contests",
+        "hard": "National contests, rare topics, several topics combined",
+        "notSubtasks": "These are the points of the problem on the site, not the subtask points in the Tests part."
+      },
+      "limits": "Limits",
+      "partialHint": "Passing some of the tests earns some of the points.",
+      "languages": {
+        "title": "Allowed languages",
+        "titleOwn": "Languages and own limits",
+        "allowed": "{count} of {total} allowed",
+        "own": "own limits: {names}",
+        "hint": "Left empty, a language uses the limits of the problem. A limit entered here applies to that language only.",
+        "search": "Search languages",
+        "name": "Language",
+        "time": "Time (seconds)",
+        "memory": "Memory (MB)",
+        "useCommon": "Use the problem's limits"
+      },
+      "pdfFold": "Statement as a PDF",
+      "pdfSet": "A PDF is set",
+      "pdfNone": "None",
+      "sharingFold": "Summary and picture for sharing",
+      "originFold": "Source, authors, licence",
+      "accessFold": "Who may see the problem",
+      "accessAll": "Everyone",
+      "accessOrganization": "Organizations only",
+      "insidesFold": "Date, and who sees submissions and tests",
+      "filesFold": "All files of the problem",
+      "on": "On",
+      "byHandHint": "The test files are placed on the server directly, not through this page. The site does not check whether there are tests.",
+      "byHandNote": "The tests of this problem are managed by hand on the server.",
+      "filesByHand": "Use the test data that the server already has for this code (managed by hand)",
+      "lastTest": "This problem is public. Without tests nobody can submit any more. Delete anyway?",
+      "lastLanguage": "This problem is public. Without a language nobody can submit any more. Save anyway?",
+      "view": "View problem",
+      "more": "More",
+      "unsaved": "Unsaved changes",
+      "undo": "Undo",
+      "save": "Save",
+      "saveNext": "Save and continue",
+      "goOn": "Continue",
+      "createNext": "Create and continue",
+      "leave": "You have unsaved changes. Leave and discard them?",
+      "createWhole": "Fill everything in, then create the problem. It starts hidden.",
+      "start": {
+        "blank": "Write from scratch",
+        "blankHint": "Write the statement, then add tests and sample code.",
+        "polygon": "Import from Polygon",
+        "polygonHint": "Takes the statement, tests, checker and sample code from a .zip package."
+      },
+      "mustFix": "Must fix ({count})",
+      "publish": "Publish",
+      "hide": "Hide",
+      "published": "The problem is public",
+      "hiddenNow": "The problem is hidden",
+      "hideConfirm": "Hide this problem? Solvers can no longer open it. Submissions and points are kept.",
+      "seenBy": {
+        "everyone": "The problem is public: everyone can see it.",
+        "organization": "The problem is public for members of the chosen organizations."
+      },
+      "willSee": {
+        "everyone": "Once public, everyone can see this problem.",
+        "organization": "Once public, only members of the chosen organizations can see this problem."
+      },
+      "staffDecides": "Site staff reviews this problem and decides when it is public.",
+      "noRight": "You may not make problems public. Ask an administrator.",
+      "saveFirst": "Save your changes first."
     }
   },
   "MyImages": {

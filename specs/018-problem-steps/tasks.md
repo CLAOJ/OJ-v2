@@ -22,14 +22,14 @@
 ## Phase 4: User Stories 2, 3 and 4 - The frame (P1)
 
 - [X] T007 [US4] Own limits in `PATCH` and the detail in `claoj/service/problem/problem_service.go` and `claoj/api/v2/admin_problem.go`; remove `claoj/api/v2/language_limit.go` except the public list, its routes and its entry in `claoj/auth/admin_pages.go` (FR-029, FR-030)
-- [ ] T008 [P] [US3] Parts, their states, the next thing to do and the guidance for points in `claoj-web/src/lib/problemSteps.ts` (FR-007, FR-014)
-- [ ] T009 [US3] Bar of parts and strip in `claoj-web/src/components/admin/problem-steps/` (FR-007, FR-018)
-- [ ] T010 [US4] `ProblemForm.tsx` and `problem-form/*`: sections per part, one save bar with Ctrl+S, leave guard, errors that open their part, folded fields that say what is set, short explanations (FR-006, FR-010, FR-011, FR-012)
-- [ ] T011 [US4] Table of languages with own limits in `claoj-web/src/components/admin/problem-form/LanguageSection.tsx`, sent as changed rows by `claoj-web/src/lib/adminForms.ts` (FR-029, FR-030)
-- [ ] T012 [US3] Points with guidance, starting at 2 in the form, for organizations, in suggestions and in the import (FR-014)
-- [ ] T013 [US4] Test data as a part: `claoj-web/src/components/admin/problem-steps/TestsPart.tsx` from `[code]/data/page.tsx`; PDF upload in the Statement part (FR-006)
-- [ ] T014 [US4] The frame in `claoj-web/src/app/[locale]/admin/problems/[code]/edit/page.tsx`; old addresses in `data`, `import` and `language-limits` lead there; menu entry and dashboard link go (FR-008, FR-009, FR-013)
-- [ ] T015 [US2] Start with the choice in `claoj-web/src/app/[locale]/admin/problems/create/page.tsx`, import as `claoj-web/src/components/admin/problem-steps/PolygonImport.tsx`, and the page for organizations (FR-008, FR-009, FR-010)
+- [x] T008 [P] [US3] Parts, their states, the next thing to do and the guidance for points in `claoj-web/src/lib/problemSteps.ts` (FR-007, FR-014)
+- [x] T009 [US3] Bar of parts and strip in `claoj-web/src/components/admin/problem-steps/` (FR-007, FR-018)
+- [x] T010 [US4] `ProblemForm.tsx` and `problem-form/*`: sections per part, one save bar with Ctrl+S, leave guard, errors that open their part, folded fields that say what is set, short explanations (FR-006, FR-010, FR-011, FR-012)
+- [x] T011 [US4] Table of languages with own limits in `claoj-web/src/components/admin/problem-form/LanguageSection.tsx`, sent as changed rows by `claoj-web/src/lib/adminForms.ts` (FR-029, FR-030)
+- [x] T012 [US3] Points with guidance, starting at 2 in the form, for organizations, in suggestions and in the import (FR-014)
+- [x] T013 [US4] Test data as a part: `claoj-web/src/components/admin/problem-steps/TestsPart.tsx` from `[code]/data/page.tsx`; PDF upload in the Statement part (FR-006)
+- [x] T014 [US4] The frame in `claoj-web/src/app/[locale]/admin/problems/[code]/edit/page.tsx`; old addresses in `data`, `import` and `language-limits` lead there; menu entry and dashboard link go (FR-008, FR-009, FR-013)
+- [x] T015 [US2] Start with the choice in `claoj-web/src/app/[locale]/admin/problems/create/page.tsx`, import as `claoj-web/src/components/admin/problem-steps/PolygonImport.tsx`, and the page for organizations (FR-008, FR-009, FR-010)
 
 ## Phase 5: User Story 5 - A sample code that proves the problem (P1)
 

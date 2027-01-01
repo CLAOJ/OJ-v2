@@ -6,8 +6,8 @@ import api from '@/lib/api';
 import { adminProblemDataApi } from '@/lib/adminApi';
 import en from '@/i18n/en.json';
 import vi from '@/i18n/vi.json';
-import ImportPolygonPage from '../../app/[locale]/admin/problems/import/page';
-import AdminProblemPage from '../../app/[locale]/admin/problems/page';
+import { PolygonImport } from '@/components/admin/problem-steps/PolygonImport';
+import CreateProblemPage from '../../app/[locale]/admin/problems/create/page';
 import SubmissionListPage from '../../app/[locale]/submissions/page';
 import AdminShell from '../../app/[locale]/admin/AdminShell';
 
@@ -39,6 +39,7 @@ jest.mock('@/navigation', () => ({
 jest.mock('next/navigation', () => ({
     usePathname: () => '/admin/problems',
     useSearchParams: () => new URLSearchParams(),
+    useRouter: () => ({ push: mockPush }),
 }));
 jest.mock('@/components/providers/AuthProvider', () => ({ useAuth: () => ({ user: mockUser, loading: false, recheck: jest.fn() }) }));
 jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
@@ -46,6 +47,7 @@ jest.mock('@/lib/api', () => ({ __esModule: true, default: { get: jest.fn(), pos
 
 jest.mock('@/components/providers/ConfirmProvider', () => ({ useConfirm: () => jest.fn() }));
 jest.mock('@/contexts/WebSocketContext', () => ({ useEventChannel: jest.fn() }));
+jest.mock('@/components/ui/MathRenderer', () => ({ __esModule: true, default: () => null }));
 jest.mock('@/components/submissions/ResultChart', () => ({ __esModule: true, default: () => null }));
 
 const BASE = '/admin/problems/import-polygon';
@@ -83,11 +85,14 @@ const createButton = () => screen.getByRole('button', { name: texts.create });
 const codeField = () => screen.getByLabelText(texts.code);
 const fill = async () => {
     fireEvent.change(screen.getByLabelText(texts.points), { target: { value: '1.5' } });
+    await screen.findByText('Python 3');
+    // All are chosen to begin with.
+    fireEvent.click(screen.getByRole('button', { name: en.Common.deselectAll }));
     await screen.findByRole('option', { name: 'C++17' });
     fireEvent.change(screen.getByLabelText(texts.languages), { target: { value: '7' } });
 };
 const openPreview = async (client?: QueryClient) => {
-    const view = show(<ImportPolygonPage />, client);
+    const view = show(<PolygonImport />, client);
     choose();
     await screen.findByLabelText(texts.code);
     return view;
@@ -122,7 +127,7 @@ describe('the import page', () => {
         expect((calls('/chunk')[0][1] as FormData).get('upload_id')).toBe(UPLOAD.upload_id);
         expect(post).toHaveBeenCalledWith(`${BASE}/preview`, UPLOAD);
 
-        expect(screen.getByText('1.50s')).toBeInTheDocument();
+        expect(screen.getByText('1.5 s')).toBeInTheDocument();
         expect(screen.getByText('256 MB')).toBeInTheDocument();
         expect(screen.getByText('42')).toBeInTheDocument();
         expect(screen.getByText(texts.checkers.testlib)).toBeInTheDocument();
@@ -133,7 +138,7 @@ describe('the import page', () => {
 
         expect(codeField()).toHaveValue('domino_tiling_');
         expect(screen.getByLabelText(texts.name)).toHaveValue('Domino tiling');
-        expect(screen.getByLabelText(texts.points)).toHaveValue(null);
+        expect(screen.getByLabelText(texts.points)).toHaveValue(2);
     });
 
     it.each([['latex', 'statementLatex'], ['none', 'statementNone']] as const)('warns about a %s statement', async (kind, key) => {
@@ -171,9 +176,10 @@ describe('the import page', () => {
 
     it('needs points and a language, sends the chosen values and opens the editor', async () => {
         await openPreview();
+        await waitFor(() => expect(createButton()).toBeEnabled());
+        fireEvent.click(screen.getByRole('button', { name: en.Common.deselectAll }));
         expect(createButton()).toBeDisabled();
-        fireEvent.change(screen.getByLabelText(texts.points), { target: { value: '1.5' } });
-        expect(createButton()).toBeDisabled();
+        fireEvent.click(screen.getByRole('button', { name: en.Common.selectAll }));
         await fill();
         expect(createButton()).toBeEnabled();
         fireEvent.change(screen.getByLabelText(texts.points), { target: { value: '0' } });
@@ -196,7 +202,7 @@ describe('the import page', () => {
 
     it('shows a refused package in words, beside the file', async () => {
         answers.preview = refuse(400, { error: 'server text', code: 'missing_file', args: { what: 'checker', file: 'files/check.cpp' } });
-        show(<ImportPolygonPage />);
+        show(<PolygonImport />);
         choose();
         expect(await screen.findByRole('alert')).toHaveTextContent(
             'The checker files/check.cpp is not in the package. Download the full package from Polygon, which holds every test file.');
@@ -207,14 +213,14 @@ describe('the import page', () => {
 
     it('shows the size limit in MB', async () => {
         answers.preview = refuse(400, { error: 'x', code: 'too_big', args: { max: '536870912' } });
-        show(<ImportPolygonPage />);
+        show(<PolygonImport />);
         choose();
         expect(await screen.findByRole('alert')).toHaveTextContent('512 MB');
     });
 
     it('shows the server text for an unknown code and its own for a server fault', async () => {
         answers.preview = refuse(400, { error: 'something new', code: 'brand_new', args: {} });
-        show(<ImportPolygonPage />);
+        show(<PolygonImport />);
         choose();
         expect(await screen.findByRole('alert')).toHaveTextContent('something new');
         answers.preview = refuse(500, { error: 'raw fault' });
@@ -224,7 +230,7 @@ describe('the import page', () => {
 
     it('reads the same upload again when the server was busy', async () => {
         answers.preview = busy;
-        show(<ImportPolygonPage />);
+        show(<PolygonImport />);
         choose();
         expect(await screen.findByRole('alert')).toHaveTextContent(texts.notes.busy);
         answers.preview = async () => ({ data: preview });
@@ -236,7 +242,7 @@ describe('the import page', () => {
 
     it('offers no second reading when the upload itself failed', async () => {
         answers.chunk = refuse(500, { error: 'disk full' });
-        show(<ImportPolygonPage />);
+        show(<PolygonImport />);
         choose();
         expect(await screen.findByRole('alert')).toHaveTextContent(texts.uploadFailed);
         expect(screen.queryByRole('button', { name: en.Admin.common.retry })).not.toBeInTheDocument();
@@ -304,7 +310,7 @@ describe('the caches shared with other pages', () => {
         await screen.findByRole('option', { name: /C\+\+17|CPP17/ });
         submissions.unmount();
         const page = await openPreview(client);
-        expect(await screen.findByRole('option', { name: 'C++17' })).toBeInTheDocument();
+        expect(await screen.findByText('Python 3')).toBeInTheDocument();
         page.unmount();
         show(<SubmissionListPage />, client);
         expect(await screen.findByRole('option', { name: /C\+\+17|CPP17/ })).toBeInTheDocument();
@@ -361,7 +367,7 @@ describe('the checks before Create', () => {
         expect(await screen.findByText(texts.languagesFailed)).toBeInTheDocument();
         get.mockImplementation(answer);
         fireEvent.click(screen.getByRole('button', { name: en.Common.retry }));
-        expect(await screen.findByRole('option', { name: 'C++17' })).toBeInTheDocument();
+        expect(await screen.findByText('C++17')).toBeInTheDocument();
         expect(screen.queryByText(texts.languagesFailed)).not.toBeInTheDocument();
     });
 });
@@ -439,14 +445,13 @@ describe('who reaches the import', () => {
         [['judge.add_problem', 'judge.edit_own_problem'], true],
         [['judge.add_problem', 'judge.edit_all_problem'], true],
         [['judge.add_problem'], false],
-        [['judge.edit_own_problem', 'judge.edit_all_problem'], false],
-    ])('with %j the button is shown: %s', async (permissions, shown) => {
-        mockUser = { username: 'setter', permissions };
-        show(<AdminProblemPage />);
-        const link = screen.queryByRole('link', { name: en.Admin.problems.importPolygon });
-        if (shown) expect(link).toHaveAttribute('href', '/admin/problems/import');
+    ])('with %j creating offers it: %s', async (permissions, shown) => {
+        mockUser = { username: 'setter', permissions, profile: { id: 1 } };
+        show(<CreateProblemPage />);
+        const link = screen.queryByRole('link', { name: new RegExp(en.Admin.problemSteps.start.polygon) });
+        if (shown) expect(link).toHaveAttribute('href', '/admin/problems/create?start=polygon');
         else expect(link).not.toBeInTheDocument();
-        await waitFor(() => expect(get).toHaveBeenCalled());
+        await act(async () => {});
     });
 
     it('keeps a suggester out and lets a setter in', async () => {

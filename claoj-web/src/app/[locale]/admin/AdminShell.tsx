@@ -141,7 +141,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     // The admin area opens for whoever may open one of its pages, as in the API (UserAccess.EntersAdmin).
     const isStaff = pages.size > 0;
     // Who may only create a problem or a contest has no list to manage, just the form.
-    const createPage = ((pathname === '/admin/problems/create' || pathname === '/admin/problems/import') && hasPerm(user, 'judge.add_problem'))
+    const createPage = (/^\/admin\/problems\/(create|import)$/.test(pathname) && hasPerm(user, 'judge.add_problem'))
         || (pathname === '/admin/contests/create' && hasPerm(user, 'judge.add_contest'));
     // The draft made from a suggestion is open to who suggested it; the backend checks that it is theirs.
     const draftPage = !!user && (/^\/admin\/problems\/(?!create$|import$)[^/]+/.test(pathname) || /^\/admin\/exams\/\d+$/.test(pathname));

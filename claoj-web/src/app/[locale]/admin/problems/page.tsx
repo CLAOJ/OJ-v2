@@ -24,13 +24,10 @@ import {
     Database,
     Plus,
     Copy,
-    FileArchive
 } from 'lucide-react';
 import { CloneProblemModal } from '@/components/admin/CloneProblemModal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { formatPts } from '@/lib/utils';
-import { hasPerm } from '@/lib/permissions';
-import { useAuth } from '@/components/providers/AuthProvider';
 
 const FILTER_KEYS = ['search', 'is_public', 'group_id', 'creator', 'year', 'sort', 'order'] as const;
 const PAGE_SIZE = 50;
@@ -39,10 +36,7 @@ const DEFAULT_SORT: ProblemSort = 'date';
 
 export default function AdminProblemPage() {
     const t = useTranslations('Admin');
-    const { user } = useAuth();
     // The API asks for the same: an import uploads a checker, which needs an edit right.
-    const canImport = hasPerm(user, 'judge.add_problem')
-        && (hasPerm(user, 'judge.edit_own_problem') || hasPerm(user, 'judge.edit_all_problem'));
     const [cloneModalOpen, setCloneModalOpen] = useState(false);
     const [problemToClone, setProblemToClone] = useState<{code: string; name: string} | null>(null);
     const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
@@ -159,15 +153,6 @@ export default function AdminProblemPage() {
                         <Plus size={18} />
                         {t('common.create')}
                     </Link>
-                    {canImport && (
-                        <Link
-                            href="/admin/problems/import"
-                            className="px-4 py-2 rounded-xl bg-card border hover:bg-muted transition-colors flex items-center gap-2 font-medium"
-                        >
-                            <FileArchive size={18} />
-                            {t('problems.importPolygon')}
-                        </Link>
-                    )}
                 </div>
             </div>
 
@@ -275,7 +260,7 @@ export default function AdminProblemPage() {
                                                     <Link href={`/admin/problems/${problem.code}/edit`} className={rowAction}>
                                                         <Edit size={16} aria-hidden /> {t('common.edit')}
                                                     </Link>
-                                                    <Link href={`/admin/problems/${problem.code}/data`} className={rowAction}>
+                                                    <Link href={`/admin/problems/${problem.code}/edit?part=tests`} className={rowAction}>
                                                         <Database size={16} aria-hidden /> {t('problems.manageDataTitle')}
                                                     </Link>
                                                     <RowMenu

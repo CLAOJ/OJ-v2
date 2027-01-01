@@ -220,7 +220,7 @@ describe('AcceptForm', () => {
         expect(code).toHaveAttribute('aria-invalid', 'true');
         fireEvent.change(code, { target: { value: 'keo' } });
         await act(async () => { fireEvent.click(accept); });
-        expect(post).toHaveBeenLastCalledWith('/admin/suggestion/9/accept', expect.objectContaining({ version: 2, code: 'keo', points: 1 }));
+        expect(post).toHaveBeenLastCalledWith('/admin/suggestion/9/accept', expect.objectContaining({ version: 2, code: 'keo', points: 2 }));
         expect(onDone).toHaveBeenCalled();
     });
 });

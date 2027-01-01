@@ -722,7 +722,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                             <Link href={problemTicketsPath(problem.code)} className={rowCls}><MessageSquare size={16} />{t('manageTickets')}</Link>
                             <Link href={`/admin/problems/${problem.code}/edit`} className={rowCls}><Pencil size={16} />{t('editProblem')}</Link>
                             {!problem.is_manually_managed && (
-                                <Link href={`/admin/problems/${problem.code}/data`} className={rowCls}><Database size={16} />{t('editTestData')}</Link>
+                                <Link href={`/admin/problems/${problem.code}/edit?part=tests`} className={rowCls}><Database size={16} />{t('editTestData')}</Link>
                             )}
                         </Section>
                     )}

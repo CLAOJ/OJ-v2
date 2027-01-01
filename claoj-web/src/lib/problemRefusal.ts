@@ -4,7 +4,7 @@ import type { ProblemFormData } from '@/components/admin/ProblemForm';
 type Translate = { (key: string, values?: Record<string, string>): string; has: (key: string) => boolean };
 
 /** The fields that a refusal can name (claoj/api/v2/problem_refusal.go), in the order of the form. */
-export const FORM_FIELDS = ['code', 'name', 'description', 'points', 'time_limit', 'memory_limit', 'source', 'date', 'og_image', 'pdf_url'] as const satisfies readonly (keyof ProblemFormData)[];
+export const FORM_FIELDS = ['name', 'code', 'description', 'points', 'time_limit', 'memory_limit', 'source', 'date', 'og_image', 'pdf_url', 'language_limits'] as const satisfies readonly (keyof ProblemFormData)[];
 export type FormField = typeof FORM_FIELDS[number];
 
 /** Why the server did not save a problem, and at which field of the form that belongs. */

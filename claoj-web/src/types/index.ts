@@ -794,6 +794,9 @@ export type TestcaseVisibilityMode = 'A' | 'C' | 'O';
 /** v1 Contest.SCOREBOARD_VISIBILITY codes, see judge/models/contest.py. */
 export type ScoreboardVisibility = 'V' | 'C' | 'P';
 
+/** What a problem can lack before it can be public. */
+export type Missing = 'statement' | 'languages' | 'tests';
+
 export interface AdminProblemDetail {
     id: number;
     code: string;
@@ -832,9 +835,28 @@ export interface AdminProblemDetail {
     draft_only?: boolean;
     /** The viewer edits it for its organization. */
     organization_only?: boolean;
+    /** What it needs before it can be public. */
+    missing?: Missing[];
+    /** The viewer may make it public. */
+    can_publish?: boolean;
+    language_limits?: ProblemLanguageLimit[];
+    /** How its sample code did. */
+    sample?: SampleState;
 }
 
+/** The own limits of a language, memory in KB. Both null: none (any more). */
+export interface ProblemLanguageLimit {
+    language_id: number;
+    time_limit: number | null;
+    memory_limit: number | null;
+}
+
+/** The state of a code that a setter keeps with a problem (claoj/service/solution). */
+export type SampleState = 'none' | 'language' | 'new' | 'running' | 'outdated' | 'failed' | 'ok';
+
 export interface AdminProblemUpdateRequest {
+    /** Only the languages whose own limits change. */
+    language_limits?: ProblemLanguageLimit[];
     code?: string;
     name?: string;
     description?: string;

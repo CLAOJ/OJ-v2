@@ -63,6 +63,7 @@ export function FilesTab({ code }: FilesTabProps) {
                         </div>
                         {!file.is_dir && (
                             <button
+                                type="button"
                                 onClick={async () => {
                                     if (await confirm(t('problemData.deleteFileConfirm'), { variant: 'danger' })) {
                                         deleteFileMutation.mutate(file.path);

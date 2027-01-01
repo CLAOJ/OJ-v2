@@ -19,7 +19,7 @@ export interface RowMenuItem {
 const WIDTH = 240;
 
 /** The less common actions of a table row, each with its name. Drawn over the page, so the table cannot cut it off. */
-export function RowMenu({ label, items }: { label: string; items: RowMenuItem[] }) {
+export function RowMenu({ label, items, text }: { label: string; items: RowMenuItem[]; /** Shows the label beside the icon. */ text?: boolean }) {
     const [at, setAt] = useState<React.CSSProperties | null>(null);
     const button = useRef<HTMLButtonElement>(null);
     const menu = useRef<HTMLDivElement>(null);
@@ -85,9 +85,10 @@ export function RowMenu({ label, items }: { label: string; items: RowMenuItem[] 
                 aria-controls={at ? id : undefined}
                 aria-label={label}
                 title={label}
-                className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:min-h-8 sm:min-w-8"
+                className={cn('inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg transition-colors hover:bg-muted',
+                    text ? 'gap-2 border px-3 text-sm font-medium' : 'text-muted-foreground hover:text-foreground sm:min-h-8 sm:min-w-8')}
             >
-                <MoreHorizontal size={18} aria-hidden />
+                <MoreHorizontal size={18} aria-hidden />{text && label}
             </button>
             {at && createPortal(
                 <div

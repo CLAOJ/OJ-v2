@@ -1,8 +1,9 @@
 import { createElement } from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import ProblemDataPage from '@/app/[locale]/admin/problems/[code]/data/page';
-import { adminProblemDataApi, adminProblemApi } from '@/lib/adminApi';
+import { TestsPart } from '@/components/admin/problem-steps/TestsPart';
+import type { AdminProblemDetail } from '@/types';
+import { adminProblemDataApi } from '@/lib/adminApi';
 
 jest.mock('next-intl', () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports -- JSON, loaded lazily inside the mock factory
@@ -24,8 +25,6 @@ jest.mock('next-intl', () => {
     return { useTranslations, useLocale: () => 'en', NextIntlClientProvider: ({ children }: any) => children };
 });
 jest.mock('@/navigation', () => ({ Link: ({ href, children, ...rest }: any) => createElement('a', { href, ...rest }, children) }));
-jest.mock('next/navigation', () => ({ useParams: () => ({ code: 'aplusb' }), useSearchParams: () => new URLSearchParams(mockQuery) }));
-let mockQuery = '';
 jest.mock('@/lib/adminApi', () => ({
     adminProblemDataApi: {
         detail: jest.fn(),
@@ -41,14 +40,14 @@ jest.mock('@/lib/adminApi', () => ({
 jest.mock('@/components/admin/problem-data', () => ({
     ...jest.requireActual('@/components/admin/problem-data/DropZone'),
     ...jest.requireActual('@/components/admin/problem-data/ReorderTests'),
-    FilesTab: () => null, ConfigTab: () => null, PdfTab: () => <p>the PDF tab</p>,
+    FilesTab: () => null, ConfigTab: () => null, PdfTab: () => null,
 }));
-jest.mock('@/components/admin/CloneProblemModal', () => ({ CloneProblemButton: () => null }));
 jest.mock('sonner', () => ({
     toast: { success: jest.fn(), error: jest.fn(), loading: jest.fn(), dismiss: jest.fn() },
 }));
 
 const mockConfirm = jest.fn();
+const problem = { code: 'aplusb', is_public: false, is_manually_managed: false } as AdminProblemDetail;
 jest.mock('@/components/providers/ConfirmProvider', () => ({ useConfirm: () => mockConfirm }));
 
 const api = adminProblemDataApi as jest.Mocked<typeof adminProblemDataApi>;
@@ -58,12 +57,11 @@ const testCases = [
     { id: 6, order: 2, input_file: '2.in', output_file: '2.out', type: 'C' },
 ];
 
-function renderPage(data: object = { test_cases: testCases }) {
+function renderPage(data: object = { test_cases: testCases }, shown = problem) {
     api.detail.mockResolvedValue({ data } as any);
-    (adminProblemApi.detail as jest.Mock).mockResolvedValue({ data: { code: 'aplusb', name: 'A+B' } });
     api.upload.mockResolvedValue({ data: { success: true } } as any);
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    return render(<QueryClientProvider client={qc}><ProblemDataPage /></QueryClientProvider>);
+    return render(<QueryClientProvider client={qc}><TestsPart problem={shown} canManageByHand={false} /></QueryClientProvider>);
 }
 
 // jsdom keeps `value` empty once `files` is faked, so a setter records the reset.
@@ -199,16 +197,26 @@ describe('the order of tests', () => {
     });
 });
 
-it('opens the PDF tab right after a problem was created for one', async () => {
-    mockQuery = 'tab=pdf';
-    renderPage();
-    expect(await screen.findByText('the PDF tab')).toBeInTheDocument();
-    mockQuery = '';
+describe('the last test', () => {
+    const one = { test_cases: [{ id: 5, order: 1, input_file: '1.in', output_file: '1.out', type: 'C' }] };
+    it.each([
+        ['of a public problem', { is_public: true }, one, 'nobody can submit'],
+        ['of a hidden problem', {}, one, 'Delete this test'],
+        ['but one of a public problem', { is_public: true }, { test_cases: testCases }, 'Delete this test'],
+    ])('%s is asked about in its own words', async (_, more, data, words) => {
+        jest.clearAllMocks();
+        mockConfirm.mockResolvedValue(false);
+        renderPage(data, { ...problem, ...more });
+        fireEvent.click(await screen.findByRole('button', { name: 'Delete 1' }));
+        await waitFor(() => expect(mockConfirm).toHaveBeenCalledWith(expect.stringContaining(words), { variant: 'danger' }));
+        expect(api.deleteTestCase).not.toHaveBeenCalled();
+    });
 });
 
 it('takes a test with an empty input, but not one without both', async () => {
     jest.clearAllMocks();
     renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: /Single/ }));
     const boxes = await screen.findAllByRole('textbox');
     const add = screen.getAllByRole('button', { name: /Upload Test Case/ }).pop()!;
     fireEvent.click(add);

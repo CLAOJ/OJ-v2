@@ -76,7 +76,7 @@ func answerLanguageLimit(c *gin.Context, err error) bool {
 		return false
 	}
 	body := apiClientError(err)
-	body["code"], body["language_id"] = "language_limit", refused.LanguageID
+	body["code"], body["field"], body["language_id"] = "language_limit", "language_limits", refused.LanguageID
 	c.JSON(http.StatusBadRequest, body)
 	return true
 }

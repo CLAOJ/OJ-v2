@@ -7,7 +7,7 @@ import { AlertTriangle } from 'lucide-react';
 export interface FormErrorEntry {
     message: string;
     /** The name of the field, and the ids under which it may be on the page. None for an error of the whole form. */
-    field?: { label: string; ids: string[] };
+    field?: { label: string; ids: string[]; /** Brings it on the page first. */ show?: () => void };
 }
 
 /** Every error of a long form at its top; an entry leads to its field. */
@@ -23,7 +23,17 @@ export function FormErrorList({ errors, attempt }: {
     }, [attempt]);
     if (errors.length === 0) return null;
 
-    const go = (ids: string[]) => ids.map(id => document.getElementById(id)).find(Boolean)?.focus();
+    const go = ({ ids, show }: NonNullable<FormErrorEntry['field']>) => {
+        show?.();
+        const target = ids.map(id => document.getElementById(id)).find(Boolean);
+        const focus = (tries: number) => {
+            for (let fold = target?.closest('details'); fold; fold = fold.parentElement?.closest('details')) fold.open = true;
+            target?.focus();
+            // Its part is hidden until the page has been drawn again.
+            if (target && document.activeElement !== target && tries > 0) requestAnimationFrame(() => focus(tries - 1));
+        };
+        focus(30);
+    };
     return (
         <div
             ref={ref}
@@ -42,7 +52,7 @@ export function FormErrorList({ errors, attempt }: {
                         {field ? (
                             <button
                                 type="button"
-                                onClick={() => go(field.ids)}
+                                onClick={() => go(field)}
                                 className="min-h-10 py-1 text-left underline-offset-4 hover:underline sm:min-h-8"
                             >
                                 <span className="font-medium">{field.label}:</span> {message}

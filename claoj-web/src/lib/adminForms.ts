@@ -13,6 +13,7 @@ import type {
     AdminNavigationBarCreateRequest,
     AdminNavigationBarUpdateRequest,
     ContestProblemInput,
+    ProblemLanguageLimit,
 } from '@/types';
 import type { ProblemFormData } from '@/components/admin/ProblemForm';
 import type { ContestFormData } from '@/components/admin/ContestForm';
@@ -20,6 +21,26 @@ import type { ContestFormData } from '@/components/admin/ContestForm';
 /** What the API accepts as a time limit: 0.001 to 60 seconds, in whole milliseconds. */
 export const validTimeLimit = (seconds: number) =>
     seconds >= 0.001 && seconds <= 60 && Math.abs(seconds * 1000 - Math.round(seconds * 1000)) < 1e-6;
+
+/** The own limits of a language as they stand in the boxes: seconds and MB. Empty ones follow the problem. */
+export interface OwnLimit { time: string; memory: string }
+export const NO_OWN_LIMIT: OwnLimit = { time: '', memory: '' };
+
+/** Which of the two the API would refuse. A stored one from before today's rules stays valid until it is changed. */
+export function ownLimitWrong({ time, memory }: OwnLimit, saved: OwnLimit = NO_OWN_LIMIT): keyof OwnLimit | undefined {
+    if (time.trim() && time !== saved.time && !validTimeLimit(Number(time))) return 'time';
+    return memory.trim() && memory !== saved.memory && !(Number(memory) >= 1) ? 'memory' : undefined;
+}
+
+/** The API stores both numbers of an own limit: an empty one takes the limit of the problem. Memory in KB. */
+function ownLimitRow(id: string, { time, memory }: OwnLimit, { time_limit, memory_limit }: ProblemFormData): ProblemLanguageLimit {
+    if (!time.trim() && !memory.trim()) return { language_id: Number(id), time_limit: null, memory_limit: null };
+    return {
+        language_id: Number(id),
+        time_limit: time.trim() ? Number(time) : time_limit,
+        memory_limit: memory.trim() ? Math.round(Number(memory) * 1024) : memory_limit,
+    };
+}
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -42,14 +63,12 @@ export function problemToFormData(p: AdminProblemDetail): ProblemFormData {
         description: p.description,
         points: p.points,
         partial: p.partial,
-        is_public: p.is_public,
         time_limit: p.time_limit,
         memory_limit: p.memory_limit,
         group_id: p.group_id,
         type_ids: [...p.type_ids],
         author_ids: [...p.author_ids],
         allowed_lang_ids: [...p.allowed_lang_ids],
-        is_manually_managed: p.is_manually_managed,
         pdf_url: p.pdf_url,
         source: p.source,
         date: p.date ? toLocalInput(p.date) : '',
@@ -65,6 +84,8 @@ export function problemToFormData(p: AdminProblemDetail): ProblemFormData {
         suggester_id: p.suggester_id ?? undefined,
         curator_ids: [...p.curator_ids],
         tester_ids: [...p.tester_ids],
+        language_limits: Object.fromEntries((p.language_limits ?? []).map(l =>
+            [l.language_id, { time: String(l.time_limit ?? ''), memory: l.memory_limit === null ? '' : String(l.memory_limit / 1024) }])),
     };
 }
 
@@ -74,10 +95,8 @@ function sharedProblemFields(data: ProblemFormData) {
         description: data.description,
         points: data.points,
         partial: data.partial,
-        is_public: data.is_public,
         time_limit: data.time_limit,
         memory_limit: data.memory_limit,
-        is_manually_managed: data.is_manually_managed ?? false,
         pdf_url: data.pdf_url ?? '',
         group_id: data.group_id,
         type_ids: data.type_ids ?? [],
@@ -101,7 +120,7 @@ function sharedProblemFields(data: ProblemFormData) {
 }
 
 export function problemFormToCreate(data: ProblemFormData): AdminProblemCreateRequest {
-    return { ...sharedProblemFields(data), code: data.code, pdf_later: !!data.pdf_later };
+    return { ...sharedProblemFields(data), code: data.code, pdf_later: !!data.pdf_later, is_manually_managed: !!data.is_manually_managed };
 }
 
 /** The same value; lists of ids have no order. */
@@ -119,7 +138,14 @@ const same = (a: unknown, b: unknown) => Array.isArray(a) && Array.isArray(b)
 export function problemFormToUpdate(data: ProblemFormData, saved: ProblemFormData): AdminProblemUpdateRequest {
     const before = new Map<string, unknown>(Object.entries(problemFormToCreate(saved)));
     const changed = Object.entries(problemFormToCreate(data)).filter(([key, value]) => !same(value, before.get(key)));
-    return Object.fromEntries(changed.map(([key, value]) => value === null ? [`clear_${key}`, true] : [key, value]));
+    const was = saved.language_limits ?? {};
+    const limits = Object.entries(data.language_limits ?? {})
+        .filter(([id, { time, memory }]) => time !== (was[Number(id)]?.time ?? '') || memory !== (was[Number(id)]?.memory ?? ''))
+        .map(([id, limit]) => ownLimitRow(id, limit, data));
+    return {
+        ...Object.fromEntries(changed.map(([key, value]) => value === null ? [`clear_${key}`, true] : [key, value])),
+        ...(limits.length > 0 && { language_limits: limits }),
+    };
 }
 
 export function contestToFormData(c: AdminContestDetail): ContestFormData {

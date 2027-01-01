@@ -9,6 +9,8 @@ jest.mock('@/lib/api', () => ({ __esModule: true, default: { get: jest.fn(async 
 jest.mock('@/components/common/Markdown', () => ({ __esModule: true, default: () => null }));
 jest.mock('@/components/common/MarkdownEditor', () => ({ __esModule: true, default: () => null }));
 jest.mock('@/components/ui/MathRenderer', () => ({ __esModule: true, default: () => null }));
+const mockConfirm = jest.fn(async () => true);
+jest.mock('@/components/providers/ConfirmProvider', () => ({ useConfirm: () => mockConfirm }));
 jest.mock('@/navigation', () => ({ Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a> }));
 
 const data = { code: 'lop_', name: '', description: '' } as ProblemFormData;
@@ -78,8 +80,9 @@ describe('the numbers of a problem', () => {
         expect(onSubmit).not.toHaveBeenCalled();
     });
 
-    it('lets a limit from before the rules stay', async () => {
-        const { onSubmit, save } = await open({ ...stored, time_limit: 99, memory_limit: 512 });
+    it('lets limits from before the rules stay', async () => {
+        const { onSubmit, field, save } = await open({ ...stored, time_limit: 99, memory_limit: 512, language_limits: { 2: { time: '99', memory: '0.5' } } });
+        fireEvent.change(field('problem-name'), { target: { value: 'B' } });
         save();
         await waitFor(() => expect(onSubmit).toHaveBeenCalled());
     });
@@ -114,7 +117,7 @@ describe('a form that was not saved', () => {
         expect(list).toHaveFocus();
         const entries = Array.from(list.querySelectorAll('button'));
         expect(entries.map(b => b.textContent)).toEqual([
-            expect.stringContaining('problemCodeLabel'), expect.stringContaining('problemNameLabel'),
+            expect.stringContaining('problemNameLabel'), expect.stringContaining('problemCodeLabel'),
             expect.stringContaining('descriptionLabel'), expect.stringContaining('timeLimitLabel'),
         ]);
         fireEvent.click(entries[3]);
@@ -181,17 +184,12 @@ describe('the code of a new problem', () => {
     });
 });
 
-it('takes a new problem without text when its PDF follows, but not a public one', async () => {
+it('takes a new problem without text when its PDF follows', async () => {
     const onSubmit = jest.fn(async () => {});
     await show({ onSubmit });
     fireEvent.change(document.getElementById('problem-name')!, { target: { value: 'A' } });
     fireEvent.click(document.querySelector('[name=pdf_later]')!);
     const save = () => act(async () => { fireEvent.submit(document.querySelector('form')!); });
-    fireEvent.click(document.querySelector('[name=is_public]')!);
-    await save();
-    expect(onSubmit).not.toHaveBeenCalled();
-    expect(document.getElementById('problem-story')).toHaveAccessibleDescription('refusals.statement_public');
-    fireEvent.click(document.querySelector('[name=is_public]')!);
     await save();
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ description: '', pdf_later: true }), expect.anything());
 });
@@ -201,4 +199,72 @@ it('offers no PDF for later to who could not upload it', async () => {
     expect(document.querySelector('[name=pdf_later]')).toBeNull();
     await act(async () => { fireEvent.submit(document.querySelector('form')!); });
     expect(document.getElementById('problem-story')).toHaveAccessibleDescription('statementRequiredNow');
+});
+
+describe('the parts of a stored problem', () => {
+    const stored = { ...data, code: 'a', name: 'A', description: 'd', points: 2, time_limit: 1, memory_limit: 262144, allowed_lang_ids: [1, 2] };
+    const box = (id: string) => document.getElementById(id) as HTMLInputElement;
+    const press = (name: string) => act(async () => { fireEvent.click(screen.getByRole('button', { name })); });
+    const form = (props: object) => <QueryClientProvider client={client}><ProblemForm initialData={stored} onSubmit={jest.fn()} {...props} /></QueryClientProvider>;
+    let client: QueryClient;
+    beforeEach(() => { client = new QueryClient(); mockConfirm.mockClear(); });
+
+    it('saves what was changed in every part, and goes on', async () => {
+        const onSubmit = jest.fn(async () => {});
+        const onContinue = jest.fn();
+        const view = render(form({ part: 'statement', onSubmit, onContinue }));
+        await screen.findByLabelText('C++17');
+        expect(screen.getByRole('button', { name: 'save' })).toBeDisabled();
+        fireEvent.change(box('problem-name'), { target: { value: 'B' } });
+        view.rerender(form({ part: 'settings', onSubmit, onContinue }));
+        expect(box('problem-name')).not.toBeVisible();
+        fireEvent.change(box('problem-points'), { target: { value: '3' } });
+        await press('saveNext');
+        expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ name: 'B', points: 3 }), expect.anything());
+        expect(onContinue).toHaveBeenCalledTimes(1);
+        await press('goOn');
+        expect([onSubmit, onContinue].map(f => f.mock.calls.length)).toEqual([1, 2]);
+    });
+
+    it('stays when the save is refused, and undoes', async () => {
+        const onContinue = jest.fn();
+        render(form({ part: 'statement', onSubmit: jest.fn().mockRejectedValue(new Error('')), onContinue }));
+        await screen.findByLabelText('C++17');
+        fireEvent.change(box('problem-name'), { target: { value: 'B' } });
+        fireEvent.change(box('problem-story'), { target: { value: 'other' } });
+        await press('saveNext');
+        expect(onContinue).not.toHaveBeenCalled();
+        await press('undo');
+        expect([box('problem-name').value, box('problem-story').value]).toEqual(['A', 'd']);
+        expect(screen.getByRole('button', { name: 'save' })).toBeDisabled();
+    });
+
+    it('leads an error to its part and opens the fold around it', async () => {
+        const onPart = jest.fn();
+        render(form({ part: 'publish', onPart, editing: true }));
+        await screen.findByLabelText('C++17');
+        fireEvent.change(box('own-time-2'), { target: { value: '0' } });
+        await press('save');
+        fireEvent.click(screen.getByRole('button', { name: /languageLimitsLabel/ }));
+        expect(onPart).toHaveBeenCalledWith('settings');
+        expect(box('own-time-2').closest('details')).toHaveAttribute('open');
+        expect(box('own-time-2')).toBeInvalid();
+        expect(box('own-time-1')).toBeValid();
+    });
+
+    it('sends own limits with the rest, and asks before the last language of a public problem goes', async () => {
+        const onSubmit = jest.fn(async () => {});
+        render(form({ part: 'settings', onSubmit, isPublic: true }));
+        fireEvent.click(await screen.findByLabelText('C++17'));
+        expect(box('own-time-1')).toBeDisabled();
+        fireEvent.change(box('own-time-2'), { target: { value: '2,5' } });
+        await press('save');
+        expect(mockConfirm).not.toHaveBeenCalled();
+        expect(onSubmit).toHaveBeenLastCalledWith(expect.objectContaining({ allowed_lang_ids: [2], language_limits: { 2: { time: '2.5', memory: '' } } }), expect.anything());
+        fireEvent.click(screen.getByLabelText('Python 3'));
+        mockConfirm.mockResolvedValueOnce(false);
+        await press('save');
+        expect(mockConfirm).toHaveBeenCalledTimes(1);
+        expect(onSubmit).toHaveBeenCalledTimes(1);
+    });
 });

@@ -23,14 +23,8 @@ jest.mock('next-intl', () => {
     return { useTranslations, useLocale: () => 'vi', NextIntlClientProvider: ({ children }: any) => children };
 });
 
-// The form's sections are exercised by their own tests; only the submit row matters here.
-jest.mock('@/components/admin/problem-form/BasicInfoSection', () => ({ BasicInfoSection: () => null }));
-jest.mock('@/components/admin/problem-form/ClassificationSection', () => ({ ClassificationSection: () => null }));
-jest.mock('@/components/admin/problem-form/AuthorsSection', () => ({ AuthorsSection: () => null }));
-jest.mock('@/components/admin/problem-form/PeopleSection', () => ({ PeopleSection: () => null }));
-jest.mock('@/components/admin/problem-form/PublishingSection', () => ({ PublishingSection: () => null }));
-jest.mock('@/components/admin/problem-form/AccessSection', () => ({ AccessSection: () => null }));
-jest.mock('@/components/admin/problem-form/SettingsSection', () => ({ SettingsSection: () => null }));
+jest.mock('@/components/providers/ConfirmProvider', () => ({ useConfirm: () => jest.fn() }));
+jest.mock('@/components/ui/MathRenderer', () => ({ __esModule: true, default: () => null }));
 jest.mock('@/lib/publicSearch', () => ({ fetchPublicLicenses: jest.fn(async () => []) }));
 jest.mock('@/lib/api', () => ({
     __esModule: true,
@@ -43,7 +37,6 @@ const existing = {
     description: '',
     points: 100,
     partial: false,
-    is_public: true,
     time_limit: 1,
     memory_limit: 256,
 };
@@ -64,16 +57,16 @@ describe('problem form submit button', () => {
         expect(await screen.findByRole('button', { name: 'Tạo bài tập' })).toBeInTheDocument();
     });
 
-    it('offers an update label when editing an existing problem', async () => {
+    it('offers to save when editing an existing problem', async () => {
         renderForm({ initialData: existing });
 
-        expect(await screen.findByRole('button', { name: 'Cập nhật bài tập' })).toBeInTheDocument();
+        expect(await screen.findByRole('button', { name: 'Lưu' })).toBeInTheDocument();
     });
 
     it('shows the saving state while the request is in flight', async () => {
         renderForm({ initialData: existing, isLoading: true });
 
-        const button = await screen.findByRole('button', { name: 'Đang lưu...' });
+        const button = await screen.findByRole('button', { name: 'Lưu' });
         expect(button).toBeDisabled();
     });
 });

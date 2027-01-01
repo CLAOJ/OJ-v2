@@ -40,10 +40,10 @@ export default function ProblemDiffMatrixPage() {
         <div className="space-y-6">
             <div className="flex flex-wrap items-center gap-4">
                 <Link
-                    href={`/admin/problems/${code}/data`}
+                    href={`/admin/problems/${code}/edit?part=tests`}
                     aria-label={t('common.back')}
                     className="p-2 hover:bg-muted rounded-xl transition-colors max-sm:inline-flex max-sm:min-h-10 max-sm:min-w-10 max-sm:items-center max-sm:justify-center"
-                    title={t('problems.manageDataLink')}
+                    title={t('problems.manageDataTitle')}
                 >
                     <ArrowLeft size={20} />
                 </Link>

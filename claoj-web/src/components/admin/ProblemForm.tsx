@@ -1,24 +1,25 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslations } from 'next-intl';
 import { useQuery } from '@tanstack/react-query';
+import { Loader2 } from 'lucide-react';
 import api from '@/lib/api';
+import { ownLimitWrong, problemFormToUpdate, type OwnLimit } from '@/lib/adminForms';
 import { fetchPublicLicenses } from '@/lib/publicSearch';
-import type { AdminLicense, SubmissionSourceVisibilityMode, TestcaseVisibilityMode } from '@/types';
-import { BasicInfoSection } from './problem-form/BasicInfoSection';
-import type { EntityOption } from './EntityPicker';
-
-import { ClassificationSection } from './problem-form/ClassificationSection';
-import { AuthorsSection } from './problem-form/AuthorsSection';
-import { PeopleSection } from './problem-form/PeopleSection';
-import { PublishingSection } from './problem-form/PublishingSection';
-import { AccessSection } from './problem-form/AccessSection';
-import { SettingsSection } from './problem-form/SettingsSection';
-import { FormErrorList, type FormErrorEntry } from './FormErrorList';
 import { suggestCode } from '@/lib/problemCode';
+import { DEFAULT_POINTS, type Part } from '@/lib/problemSteps';
 import { FORM_FIELDS, problemRefusal, type FormField } from '@/lib/problemRefusal';
+import { useConfirm } from '@/components/providers/ConfirmProvider';
+import { useLeaveGuard } from '@/hooks/useLeaveGuard';
+import type { AdminLicense, SubmissionSourceVisibilityMode, TestcaseVisibilityMode } from '@/types';
+import type { EntityOption } from './EntityPicker';
+import { FormErrorList, type FormErrorEntry } from './FormErrorList';
+import { AudienceFields, type PeopleOptions } from './problem-steps/AudienceFields';
+import { PartHead } from './problem-steps/Fold';
+import { SettingsFields } from './problem-steps/SettingsFields';
+import { StatementFields } from './problem-steps/StatementFields';
 
 export interface ProblemFormData {
     code: string;
@@ -26,13 +27,13 @@ export interface ProblemFormData {
     description: string;
     points: number;
     partial: boolean;
-    is_public: boolean;
     time_limit: number;
     memory_limit: number;
     group_id?: number;
     type_ids?: number[];
     author_ids?: number[];
     allowed_lang_ids?: number[];
+    /** Only for a new problem whose files are on the server already. */
     is_manually_managed?: boolean;
     pdf_url?: string;
     /** Only for a new problem: the statement is a PDF that is uploaded next. */
@@ -52,19 +53,15 @@ export interface ProblemFormData {
     suggester_id?: number;
     curator_ids?: number[];
     tester_ids?: number[];
+    /** By the id of the language. */
+    language_limits?: Record<number, OwnLimit>;
 }
 
 export interface ProblemFormProps {
     initialData?: ProblemFormData;
     initialAuthors?: EntityOption[];
     /** Chips for users/organizations already linked to the problem. */
-    initialOptions?: {
-        curator_ids?: EntityOption[];
-        tester_ids?: EntityOption[];
-        suggester_id?: EntityOption[];
-        organization_ids?: EntityOption[];
-        banned_user_ids?: EntityOption[];
-    };
+    initialOptions?: PeopleOptions;
     /** Rejects when it was not saved: the form shows why. `saved` holds the values the form was opened with, or last saved. */
     onSubmit: (data: ProblemFormData, saved: ProblemFormData) => Promise<void>;
     isLoading?: boolean;
@@ -76,28 +73,31 @@ export interface ProblemFormProps {
     organizationOnly?: boolean;
     /** false for a new problem that starts with some fields filled in. */
     editing?: boolean;
+    /** May say that the files of a new problem are on the server already. */
+    canManageByHand?: boolean;
+    /** The part that shows. Without it all fields do: for who cannot come back to the problem. */
+    part?: Part;
+    /** Leads to the part of an error. */
+    onPart?: (part: Part) => void;
+    /** Where "save and continue" leads; only while the problem is unfinished. */
+    onContinue?: () => void;
+    onDirty?: (dirty: boolean) => void;
+    /** Solvers can see it: taking its last language asks first. */
+    isPublic?: boolean;
+    /** The upload of the statement as a PDF, and the name of the stored one. */
+    pdf?: ReactNode;
+    pdfUrl?: string;
+    /** What stands in a part above the fields of this form. */
+    children?: ReactNode;
 }
 
-interface ProblemGroup {
-    id: number;
-    full_name: string;
-}
-
-interface ProblemType {
-    id: number;
-    full_name: string;
-}
-
-interface Language {
-    id: number;
-    name: string;
-    key: string;
-}
+interface Named { id: number; full_name: string }
+interface Language { id: number; name: string; key: string }
 
 const FIELD_LABELS: Record<FormField, string> = {
     code: 'problemCodeLabel', name: 'problemNameLabel', description: 'descriptionLabel', points: 'pointsLabel',
     time_limit: 'timeLimitLabel', memory_limit: 'memoryLimitLabel', source: 'sourceLabel', date: 'dateLabel',
-    og_image: 'ogImageLabel', pdf_url: 'pdfUrlLabel',
+    og_image: 'ogImageLabel', pdf_url: 'pdfUrlLabel', language_limits: 'languageLimitsLabel',
 };
 const FIELD_IDS: Record<FormField, string[]> = {
     code: ['problem-code'], name: ['problem-name'],
@@ -105,24 +105,37 @@ const FIELD_IDS: Record<FormField, string[]> = {
     description: ['problem-story', 'problem-description', 'problem-statement'],
     points: ['problem-points'], time_limit: ['problem-time-limit'], memory_limit: ['problem-memory-limit'],
     source: ['problem-source'], date: ['publish-date'], og_image: ['problem-og-image'], pdf_url: ['pdf-url'],
+    language_limits: [], // the box that is wrong, see below
+};
+const FIELD_PARTS: Record<FormField, Part> = {
+    name: 'statement', code: 'statement', description: 'statement', og_image: 'statement', pdf_url: 'statement',
+    points: 'settings', time_limit: 'settings', memory_limit: 'settings', source: 'settings', language_limits: 'settings',
+    date: 'publish',
 };
 
-export default function ProblemForm({ initialData, initialAuthors, initialOptions, onSubmit, isLoading, draftOnly, organizationOnly, canUploadPdf = true, editing = !!initialData?.code }: ProblemFormProps) {
+const useList = <T,>(key: string, load: () => Promise<T[]>) => useQuery({ queryKey: [key], queryFn: async () => ({ data: await load() }) }).data?.data;
+const publicList = (path: string) => async () => (await api.get(path)).data.data;
+
+export default function ProblemForm({
+    initialData, initialAuthors, initialOptions, onSubmit, isLoading, draftOnly, organizationOnly, canUploadPdf = true,
+    editing = !!initialData?.code, canManageByHand, part, onPart, onContinue, onDirty, isPublic, pdf, pdfUrl, children,
+}: ProblemFormProps) {
     const t = useTranslations('Admin.problemForm');
-    const { register, handleSubmit, formState: { errors, isSubmitted }, setValue, setError, getValues, watch } = useForm<ProblemFormData>({
+    const tSteps = useTranslations('Admin.problemSteps');
+    const confirm = useConfirm();
+    const form = useForm<ProblemFormData>({
         shouldFocusError: false, // the list of errors is where to go
         defaultValues: {
             code: initialData?.code || '',
             name: initialData?.name || '',
             description: initialData?.description || '',
-            points: initialData?.points ?? 100,
+            points: initialData?.points ?? DEFAULT_POINTS,
             partial: initialData?.partial ?? true,
-            is_public: initialData?.is_public ?? false,
             time_limit: initialData?.time_limit ?? 1,
             // memory_limit is stored in KB but presented/edited in MB (see inKb). Not
             // rounded: 64000 KB is 62.5 MB.
             memory_limit: (initialData?.memory_limit ?? 262144) / 1024,
-            is_manually_managed: initialData?.is_manually_managed ?? false,
+            is_manually_managed: false,
             pdf_url: initialData?.pdf_url || '',
             pdf_later: false,
             group_id: initialData?.group_id,
@@ -143,109 +156,104 @@ export default function ProblemForm({ initialData, initialAuthors, initialOption
             suggester_id: initialData?.suggester_id,
             curator_ids: initialData?.curator_ids ?? [],
             tester_ids: initialData?.tester_ids ?? [],
+            language_limits: initialData?.language_limits ?? {},
         }
     });
-
-    const [description, setDescription] = useState(initialData?.description || '');
+    const { register, handleSubmit, formState: { errors, isSubmitted }, setValue, setError, getValues, reset, watch } = form;
 
     // Problem taxonomy is read from the public /problem-groups and
     // /problem-types lists: the admin lists are staff-only, and organization
     // admins create problems through this same form.
-    const { data: groups } = useQuery<{ data: ProblemGroup[] }>({
-        queryKey: ['problem-groups'],
-        queryFn: async () => {
-            const res = await api.get('/problem-groups');
-            return res.data;
-        }
-    });
-
-    const { data: types } = useQuery<{ data: ProblemType[] }>({
-        queryKey: ['problem-types'],
-        queryFn: async () => {
-            const res = await api.get('/problem-types');
-            return res.data;
-        }
-    });
-
-    const { data: languages } = useQuery<{ data: Language[] }>({
-        queryKey: ['languages'],
-        queryFn: async () => {
-            const res = await api.get('/languages');
-            return res.data;
-        }
-    });
-
-    // A new problem accepts every language: with none ticked nobody could submit.
-    const languagesSet = useRef(editing);
-    useEffect(() => {
-        if (languagesSet.current || !languages) return;
-        languagesSet.current = true;
-        setValue('allowed_lang_ids', languages.data.map(l => l.id));
-    }, [languages, setValue]);
-
-    const { data: licenses } = useQuery<{ data: AdminLicense[] }>({
-        queryKey: ['public-licenses'],
-        queryFn: fetchPublicLicenses
-    });
-
-    const selectedGroup = watch('group_id');
-    const selectedTypes = watch('type_ids') || [];
-    const selectedAuthors = watch('author_ids') || [];
-    const selectedLangs = watch('allowed_lang_ids') || [];
-    const selectedPeople = {
-        suggester_id: watch('suggester_id'),
-        curator_ids: watch('curator_ids') || [],
-        tester_ids: watch('tester_ids') || [],
-    };
-
-    const handleMultiSelect = (
-        field: 'type_ids' | 'author_ids' | 'allowed_lang_ids',
-        id: number,
-        checked: boolean
-    ) => {
-        const current = (watch(field) as number[] | undefined) || [];
-        if (checked) {
-            setValue(field, [...current, id]);
-        } else {
-            setValue(field, current.filter(i => i !== id));
-        }
-    };
+    const groups = useList<Named>('problem-groups', publicList('/problem-groups'));
+    const types = useList<Named>('problem-types', publicList('/problem-types'));
+    const languages = useList<Language>('languages', publicList('/languages'));
+    const { data: licenses } = useQuery<{ data: AdminLicense[] }>({ queryKey: ['public-licenses'], queryFn: fetchPublicLicenses });
 
     // The form field is in MB; storage/judge expect KB. Convert on the way out.
     const inKb = (data: ProblemFormData) => ({ ...data, memory_limit: Math.round((Number(data.memory_limit) || 0) * 1024) });
     // Kept apart from initialData, which is fetched again in the background: a change
     // that somebody else made must not look like one made here.
     const [saved, setSaved] = useState(() => inKb(getValues()));
+    const [attempt, setAttempt] = useState(0);
+    const [filesExist, setFilesExist] = useState(false);
+
+    // A new problem accepts every language: with none ticked nobody could submit.
+    const languagesSet = useRef(editing);
+    useEffect(() => {
+        if (languagesSet.current || !languages) return;
+        languagesSet.current = true;
+        const allowed_lang_ids = languages.map(l => l.id);
+        setValue('allowed_lang_ids', allowed_lang_ids);
+        setSaved(was => ({ ...was, allowed_lang_ids }));
+    }, [languages, setValue]);
+
+    // A PDF is stored at once, apart from this form.
+    useEffect(() => {
+        if (pdfUrl === undefined) return;
+        setValue('pdf_url', pdfUrl);
+        setSaved(was => was.pdf_url === pdfUrl ? was : { ...was, pdf_url: pdfUrl });
+    }, [pdfUrl, setValue]);
+
+    // By value: a field that is typed back to what it was is no change.
+    const dirty = Object.keys(problemFormToUpdate(inKb(watch()), saved)).length > 0;
+    useLeaveGuard(dirty && !isLoading, tSteps('leave'));
+    useEffect(() => onDirty?.(dirty), [dirty, onDirty]);
+
+    const goOn = useRef(false);
     const submit = async (values: ProblemFormData) => {
         const data = inKb(values);
+        const then = goOn.current ? onContinue : undefined;
+        goOn.current = false;
+        if (editing && !dirty) {
+            then?.();
+            return;
+        }
+        if (isPublic && saved.allowed_lang_ids?.length && !data.allowed_lang_ids?.length
+            && !(await confirm(tSteps('lastLanguage'), { variant: 'danger' }))) return;
         try {
             await onSubmit(data, saved);
         } catch (error) {
             // What was typed is still to be saved.
             const { field, message } = problemRefusal(error, t, t('notSaved'));
+            setFilesExist((error as { response?: { data?: { code?: string } } }).response?.data?.code === 'code_files');
             setError(field ?? 'root.server', { type: 'server', message });
             setAttempt(n => n + 1);
             return;
         }
         setSaved(data);
+        if (data.code === saved.code) then?.(); // else the page moves to the new address
     };
-    const [attempt, setAttempt] = useState(0);
+    const undo = () => {
+        reset({ ...saved, memory_limit: saved.memory_limit / 1024 });
+        setOpened(n => n + 1);
+    };
+    const [opened, setOpened] = useState(0); // the editor of the statement splits its text only once
 
-    // These two are not inputs that the form library reads itself.
+    // These are not inputs that the form library reads itself.
     register('description', {
-        validate: (text, form) => {
-            if (text.trim() || form.pdf_url || (editing && text === saved.description)) return true;
-            if (!form.pdf_later) return t(editing ? 'statementRequiredEdit' : canUploadPdf ? 'statementRequired' : 'statementRequiredNow');
-            return !form.is_public || t('refusals.statement_public');
+        validate: (text, all) => {
+            if (text.trim() || all.pdf_url || all.pdf_later || (editing && text === saved.description)) return true;
+            return t(editing ? 'statementRequiredEdit' : canUploadPdf ? 'statementRequired' : 'statementRequiredNow');
         },
     });
     register('date', {
         validate: () => !(document.getElementById('publish-date') as HTMLInputElement | null)?.validity?.badInput || t('dateInvalid'),
     });
+    const wrongLimits = () => Object.entries(getValues('language_limits') ?? {}).flatMap(([id, limit]) => {
+        const box = ownLimitWrong(limit, saved.language_limits?.[Number(id)]);
+        return box ? [{ id: `own-${box}-${id}`, box }] : [];
+    });
+    register('language_limits', {
+        validate: () => {
+            const [wrong] = wrongLimits();
+            return !wrong || t(wrong.box === 'time' ? 'timeLimitInvalid' : 'memoryLimitInvalid');
+        },
+    });
 
     const listed: FormErrorEntry[] = FORM_FIELDS.flatMap(field => {
-        const message = errors[field]?.message;
-        return message ? [{ message, field: { label: t(FIELD_LABELS[field]).replace(' *', ''), ids: FIELD_IDS[field] } }] : [];
+        const message = errors[field]?.message as string | undefined;
+        const ids = field === 'language_limits' ? [...wrongLimits().map(w => w.id), 'allowed-languages'] : FIELD_IDS[field];
+        return message ? [{ message, field: { label: t(FIELD_LABELS[field]).replace(' *', ''), ids, show: () => onPart?.(FIELD_PARTS[field]) } }] : [];
     });
     if (errors.root?.server?.message) listed.push({ message: errors.root.server.message });
 
@@ -257,125 +265,99 @@ export default function ProblemForm({ initialData, initialAuthors, initialOption
         if (!ownCode.current) setValue('code', suggestCode(name, prefix), { shouldValidate: isSubmitted });
     };
 
+    const formRef = useRef<HTMLFormElement>(null);
+    useEffect(() => {
+        if (part === 'sample') return; // has its own Save
+        const onKey = (e: KeyboardEvent) => {
+            if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== 's') return;
+            e.preventDefault();
+            if (!isLoading) formRef.current?.requestSubmit();
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [part, isLoading]);
+
+    const ofForm = !part || part === 'statement' || part === 'settings' || part === 'publish';
+    const head = (which: Part) => part === which && editing && <PartHead title={tSteps(`parts.${which}`)} purpose={tSteps(`purpose.${which}`)} />;
     return (
-        <form noValidate onSubmit={handleSubmit(submit, () => setAttempt(n => n + 1))} className="space-y-6">
+        <div className="space-y-4">
             <FormErrorList errors={listed} attempt={attempt} />
-            <BasicInfoSection
-                formData={{
-                    code: watch('code'),
-                    name: watch('name'),
-                    description: watch('description'),
-                    points: watch('points'),
-                    time_limit: watch('time_limit'),
-                    memory_limit: watch('memory_limit')
-                }}
-                errors={errors}
-                register={register}
-                onCodeTyped={onCodeTyped}
-                onNameTyped={onNameTyped}
-                saved={{ code: editing ? saved.code : undefined, points: saved.points, time_limit: saved.time_limit, memory_limit: saved.memory_limit / 1024 }}
-                onTimeLimitChange={(seconds) => setValue('time_limit', seconds, { shouldValidate: true })}
-                onDescriptionChange={(value) => {
-                    setDescription(value);
-                    setValue('description', value, { shouldValidate: isSubmitted });
-                }}
-                isEditMode={editing}
-                hasPdf={!!watch('pdf_url') || !!watch('pdf_later')}
-                offerPdfLater={!editing && canUploadPdf}
-                codeFixed={draftOnly}
-                markdownOnly={!!initialData?.is_full_markup}
-            />
+            {filesExist && canManageByHand && (
+                <label className="flex min-h-10 items-center gap-2 cursor-pointer">
+                    <input type="checkbox" className="rounded w-5 h-5" {...register('is_manually_managed')} />
+                    <span className="text-sm font-medium">{tSteps('filesByHand')}</span>
+                </label>
+            )}
+            {children}
+            <form id="problem-form" ref={formRef} noValidate onSubmit={handleSubmit(submit, () => { goOn.current = false; setAttempt(n => n + 1); })}>
+                <div hidden={!!part && part !== 'statement'} className="space-y-4">
+                    {head('statement')}
+                    <StatementFields
+                        key={opened}
+                        form={form}
+                        editing={editing}
+                        savedCode={editing ? saved.code : undefined}
+                        codeFixed={draftOnly}
+                        offerPdfLater={!editing && canUploadPdf}
+                        markdownOnly={!!initialData?.is_full_markup}
+                        staff={!draftOnly && !organizationOnly}
+                        more={!draftOnly && (editing || !part)}
+                        onNameTyped={onNameTyped}
+                        onCodeTyped={onCodeTyped}
+                        pdf={pdf}
+                    />
+                </div>
+                <div hidden={!!part && part !== 'settings'} className={part ? 'space-y-4' : 'mt-4 space-y-4'}>
+                    {head('settings')}
+                    <SettingsFields
+                        form={form}
+                        saved={{ ...saved, memory_limit: saved.memory_limit / 1024 }}
+                        groups={groups}
+                        types={types}
+                        languages={languages}
+                        licenses={licenses?.data}
+                        initialAuthors={initialAuthors}
+                        draftOnly={draftOnly}
+                        ownLimits={editing && !draftOnly && !organizationOnly}
+                    />
+                </div>
+                {!draftOnly && (
+                    <div hidden={!!part && part !== 'publish'} className={part ? 'space-y-4' : 'mt-4 space-y-4'}>
+                        <AudienceFields form={form} organizationOnly={organizationOnly} initialOptions={initialOptions} />
+                    </div>
+                )}
+            </form>
 
-            <ClassificationSection
-                typesOnly={draftOnly}
-                groups={groups}
-                types={types}
-                selectedGroup={selectedGroup}
-                selectedTypes={selectedTypes}
-                onGroupChange={(groupId) => setValue('group_id', groupId)}
-                onTypeToggle={(typeId, checked) => handleMultiSelect('type_ids', typeId, checked)}
-            />
-
-            {!draftOnly && <>
-            <AuthorsSection
-                languages={languages}
-                selectedAuthors={selectedAuthors}
-                initialAuthors={initialAuthors}
-                selectedLangs={selectedLangs}
-                onAuthorsChange={(ids) => setValue('author_ids', ids)}
-                onLangToggle={(langId, checked) => handleMultiSelect('allowed_lang_ids', langId, checked)}
-                onLangsChange={(ids) => setValue('allowed_lang_ids', ids)}
-            />
-
-            <PeopleSection
-                organizationOnly={organizationOnly}
-                suggesterId={selectedPeople.suggester_id}
-                curatorIds={selectedPeople.curator_ids}
-                testerIds={selectedPeople.tester_ids}
-                initialOptions={initialOptions}
-                onSuggesterChange={(id) => setValue('suggester_id', id)}
-                onCuratorsChange={(ids) => setValue('curator_ids', ids)}
-                onTestersChange={(ids) => setValue('tester_ids', ids)}
-            />
-
-            <PublishingSection
-                organizationOnly={organizationOnly}
-                licenses={licenses?.data}
-                values={{
-                    source: watch('source') || '',
-                    date: watch('date') || '',
-                    license_id: watch('license_id'),
-                    submissionSourceMode: watch('submission_source_visibility_mode') || 'F',
-                    testcaseMode: watch('testcase_visibility_mode') || 'C',
-                    is_full_markup: watch('is_full_markup') || false,
-                    og_image: watch('og_image') || '',
-                    summary: watch('summary') || '',
-                }}
-                register={register}
-                errors={errors}
-                onDateChange={(value) => setValue('date', value, { shouldValidate: isSubmitted })}
-                onLicenseChange={(id) => setValue('license_id', id)}
-                onSubmissionSourceModeChange={(mode) => setValue('submission_source_visibility_mode', mode as SubmissionSourceVisibilityMode)}
-                onTestcaseModeChange={(mode) => setValue('testcase_visibility_mode', mode as TestcaseVisibilityMode)}
-            />
-
-            <AccessSection
-                organizationOnly={organizationOnly}
-                isOrganizationPrivate={watch('is_organization_private') || false}
-                organizationIds={watch('organization_ids') || []}
-                bannedUserIds={watch('banned_user_ids') || []}
-                initialOptions={initialOptions}
-                register={register}
-                onOrganizationsChange={(ids) => setValue('organization_ids', ids)}
-                onBannedUsersChange={(ids) => setValue('banned_user_ids', ids)}
-            />
-
-            <SettingsSection
-                organizationOnly={organizationOnly}
-                pdfError={errors.pdf_url?.message}
-                settings={{
-                    is_public: watch('is_public') || false,
-                    partial: watch('partial') || false,
-                    is_manually_managed: watch('is_manually_managed') || false,
-                    pdf_url: watch('pdf_url')
-                }}
-                register={register}
-            />
-            </>}
-
-            <div className="flex justify-end gap-3">
-                <button
-                    type="submit"
-                    disabled={isLoading}
-                    className="px-6 py-2.5 rounded-lg bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-colors disabled:opacity-50"
-                >
-                    {isLoading
-                        ? t('submitSave')
-                        : editing
-                            ? t('submitUpdate')
-                            : t('submitCreate')}
-                </button>
-            </div>
-        </form>
+            {(!editing || dirty || ofForm || onContinue) && (
+                <div className="sticky bottom-0 z-20 -mx-1 flex flex-wrap items-center justify-end gap-x-3 gap-y-2 border-t bg-background px-1 py-3">
+                    <p role="status" className="min-w-0 flex-1 text-sm text-muted-foreground max-sm:basis-full">{editing && dirty ? tSteps('unsaved') : ''}</p>
+                    {editing && dirty && (
+                        <button type="button" onClick={undo} disabled={isLoading} className="min-h-10 rounded-lg px-3 text-sm font-medium hover:bg-muted disabled:opacity-50">{tSteps('undo')}</button>
+                    )}
+                    {(!editing || dirty || ofForm) && (
+                        <button
+                            type="submit"
+                            form="problem-form"
+                            disabled={isLoading || (editing && !dirty)}
+                            className={`inline-flex min-h-10 items-center gap-2 rounded-lg px-5 text-sm font-medium transition-colors disabled:opacity-50 ${editing && onContinue ? 'border hover:bg-muted' : 'bg-primary text-primary-foreground hover:bg-primary/90'}`}
+                        >
+                            {isLoading && <Loader2 size={16} aria-hidden className="animate-spin" />}
+                            {editing ? tSteps('save') : part ? tSteps('createNext') : t('submitCreate')}
+                        </button>
+                    )}
+                    {editing && onContinue && (
+                        <button
+                            type={dirty ? 'submit' : 'button'}
+                            form="problem-form"
+                            onClick={() => { if (dirty) goOn.current = true; else onContinue(); }}
+                            disabled={isLoading}
+                            className="min-h-10 rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                        >
+                            {tSteps(dirty ? 'saveNext' : 'goOn')}
+                        </button>
+                    )}
+                </div>
+            )}
+        </div>
     );
 }

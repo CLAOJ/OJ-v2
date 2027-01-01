@@ -9,6 +9,7 @@ import api from '@/lib/api';
 import { Link } from '@/navigation';
 import ProblemForm, { type ProblemFormData } from '@/components/admin/ProblemForm';
 import { problemFormToCreate } from '@/lib/adminForms';
+import { DEFAULT_POINTS } from '@/lib/problemSteps';
 import { parseLeadingId } from '@/utils/route';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { hasPerm } from '@/lib/permissions';
@@ -38,7 +39,7 @@ export default function OrganizationProblemCreatePage() {
         onSuccess: (data, sent) => {
             toast.success(t('created'));
             // On to its tests, for who may edit problems.
-            router.push(editor ? `/admin/problems/${data.problem.code}/data${sent.pdf_later ? '?tab=pdf' : ''}` : `/problem/${data.problem.code}`);
+            router.push(editor ? `/admin/problems/${data.problem.code}/edit?part=${sent.pdf_later ? 'statement' : 'settings'}` : `/problem/${data.problem.code}`);
         },
     });
 
@@ -95,15 +96,15 @@ export default function OrganizationProblemCreatePage() {
 
             <ProblemForm
                 editing={false}
+                part={editor ? 'statement' : undefined}
                 canUploadPdf={editor}
                 organizationOnly={limited}
                 initialData={{
                     code: org.viewer_rights?.prefix ?? '',
                     name: '',
                     description: '',
-                    points: 100,
+                    points: DEFAULT_POINTS,
                     partial: true,
-                    is_public: false,
                     time_limit: 1,
                     memory_limit: 262144, // KB
                     is_organization_private: true,
