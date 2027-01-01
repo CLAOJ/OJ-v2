@@ -23,6 +23,8 @@ jest.mock('@/components/admin/problem-data', () => ({ PdfTab: () => null }));
 jest.mock('@/components/admin/problem-steps/TestsPart', () => ({ TestsPart: () => <input aria-label="a test being typed" /> }));
 jest.mock('@/components/providers/AuthProvider', () => ({ useAuth: () => ({ user: { permissions: [] } }) }));
 const mockConfirm = jest.fn(async () => true);
+const mockInfo = jest.fn();
+jest.mock('sonner', () => ({ toast: { info: (m: string) => mockInfo(m), success: jest.fn(), error: jest.fn() } }));
 jest.mock('@/components/providers/ConfirmProvider', () => ({ useConfirm: () => mockConfirm }));
 
 const problem = {
@@ -89,6 +91,16 @@ it('saves, then publishes only what is ready, and asks before hiding', async () 
     mockConfirm.mockResolvedValueOnce(false);
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'problemSteps.hide' })); });
     expect(adminProblemApi.update).toHaveBeenCalledTimes(1);
+});
+
+it('says that it did not publish when the save moves the problem to a new code', async () => {
+    mockQuery = 'part=publish';
+    await show();
+    fireEvent.change(document.getElementById('problem-code')!, { target: { value: 'b' } });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'problemSteps.savePublish' })); });
+    expect(mockSave).toHaveBeenCalledWith(expect.objectContaining({ code: 'b' }), expect.anything());
+    expect(adminProblemApi.update).not.toHaveBeenCalled();
+    expect(mockInfo).toHaveBeenCalledWith('problemSteps.movedNotPublished');
 });
 
 it.each([[{ can_publish: false }, 'problemSteps.noRight'], [{ can_publish: false, draft_only: true }, 'problemSteps.staffDecides']])('says who decides with %j', async (more, words) => {

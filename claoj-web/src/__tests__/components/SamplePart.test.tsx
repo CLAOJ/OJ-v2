@@ -20,8 +20,9 @@ jest.mock('@/components/ui/CodeEditor', () => ({
     default: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => <textarea aria-label="code" defaultValue={value} onChange={e => onChange(e.target.value)} />,
 }));
 const mockError = jest.fn();
+const mockConfirm = jest.fn();
 jest.mock('sonner', () => ({ toast: { error: (m: string) => mockError(m), success: jest.fn() } }));
-jest.mock('@/components/providers/ConfirmProvider', () => ({ useConfirm: () => async () => true }));
+jest.mock('@/components/providers/ConfirmProvider', () => ({ useConfirm: () => mockConfirm }));
 
 const api = problemSolutionsApi as jest.Mocked<typeof problemSolutionsApi>;
 const languages = [{ id: 1, key: 'CPP17', name: 'C++17' }, { id: 2, key: 'PY3', name: 'Python 3' }];
@@ -48,7 +49,7 @@ async function show(problem: Partial<AdminProblemDetail> = {}, ...data: ProblemS
 const type = (text: string) => fireEvent.change(screen.getAllByLabelText('code')[0], { target: { value: text } });
 const press = (name: string) => { fireEvent.click(screen.getByRole('button', { name })); return settle(); };
 
-beforeEach(() => { jest.resetAllMocks(); });
+beforeEach(() => { jest.resetAllMocks(); mockConfirm.mockResolvedValue(true); });
 
 it('stores the sample code and runs it with one press', async () => {
     await show();
@@ -152,4 +153,23 @@ it('asks for the problem again when the state of its sample code is another', as
     await show({ sample: 'running' }, stored({ state: 'ok', run: finished('AC') }));
     expect(spy).toHaveBeenCalledWith({ queryKey: ['admin-problem-detail', 'a'], exact: true });
     spy.mockRestore();
+});
+
+it('asks before a check code that is being typed is lost, however it is left', async () => {
+    await show({}, stored(), stored({ id: 10, is_main: false, name: 'slow', expected: 'TLE' }));
+    await press('add');
+    await press('close');
+    expect(mockConfirm).not.toHaveBeenCalled();
+
+    await press('add');
+    const typed = () => screen.queryByDisplayValue('typed');
+    fireEvent.change(screen.getAllByLabelText('code')[1], { target: { value: 'typed' } });
+    mockConfirm.mockResolvedValue(false);
+    await press('close');
+    await press('edit{"name":"slow"}');
+    expect(mockConfirm.mock.calls).toEqual([['closeUnsaved'], ['closeUnsaved']]);
+    expect(typed()).toBeInTheDocument();
+    mockConfirm.mockResolvedValue(true);
+    await press('close');
+    expect(typed()).toBeNull();
 });

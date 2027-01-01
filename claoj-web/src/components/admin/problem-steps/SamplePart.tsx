@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
@@ -67,6 +67,12 @@ function Checks({ code, all, canRun, onChange }: { code: string; all: ProblemSol
     const tRestriction = useTranslations('Restriction');
     const confirm = useConfirm();
     const [open, setOpen] = useState<number | 'new' | null>(null);
+    const typed = useRef(false);
+    const show = async (next: typeof open) => {
+        if (open !== null && typed.current && !(await confirm(t('closeUnsaved')))) return;
+        typed.current = false;
+        setOpen(next);
+    };
     const checks = all.data.filter(s => !s.is_main);
     const failed = (error: unknown) => { toast.error(apiErrorMessage(error, t('tryAgain'), tRestriction)); };
     const runAll = useMutation({ mutationFn: () => problemSolutionsApi.run(code), onSuccess: onChange, onError: failed });
@@ -74,7 +80,7 @@ function Checks({ code, all, canRun, onChange }: { code: string; all: ProblemSol
     const askRemove = async (s: ProblemSolution) => { if (await confirm(t('removeConfirm', { name: s.name }))) remove.mutate(s.id); };
     const form = (solution?: ProblemSolution) => (
         <div className="mt-3 rounded-md border p-4">
-            <SolutionForm code={code} solution={solution} languages={all.languages} canRun={canRun} onChange={onChange} onDone={() => setOpen(null)}>
+            <SolutionForm code={code} solution={solution} languages={all.languages} canRun={canRun} onChange={onChange} onDone={() => setOpen(null)} onClose={() => void show(null)} onDirty={dirty => { typed.current = dirty; }}>
                 {solution && <RunResult solution={solution} />}
             </SolutionForm>
         </div>
@@ -95,7 +101,7 @@ function Checks({ code, all, canRun, onChange }: { code: string; all: ProblemSol
                                 <Outcome solution={s} />
                                 {s.is_main ? <span className="w-20 max-sm:hidden" /> : (
                                     <div className="flex">
-                                        <button type="button" aria-label={t('edit', { name: s.name })} aria-expanded={open === s.id} onClick={() => setOpen(open === s.id ? null : s.id)} className="inline-flex h-10 w-10 items-center justify-center rounded-lg hover:bg-muted"><Pencil size={16} aria-hidden /></button>
+                                        <button type="button" aria-label={t('edit', { name: s.name })} aria-expanded={open === s.id} onClick={() => void show(open === s.id ? null : s.id)} className="inline-flex h-10 w-10 items-center justify-center rounded-lg hover:bg-muted"><Pencil size={16} aria-hidden /></button>
                                         <button type="button" aria-label={t('remove', { name: s.name })} disabled={remove.isPending} onClick={() => void askRemove(s)} className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-destructive hover:bg-destructive/10"><Trash2 size={16} aria-hidden /></button>
                                     </div>
                                 )}
@@ -109,7 +115,7 @@ function Checks({ code, all, canRun, onChange }: { code: string; all: ProblemSol
             {open === 'new' && form()}
             <div className="flex flex-wrap gap-2">
                 {open !== 'new' && checks.length < MAX_CHECKS && (
-                    <button type="button" onClick={() => setOpen('new')} className="inline-flex min-h-10 items-center gap-2 rounded-lg border px-4 text-sm font-medium hover:bg-muted"><Plus size={16} aria-hidden />{t('add')}</button>
+                    <button type="button" onClick={() => void show('new')} className="inline-flex min-h-10 items-center gap-2 rounded-lg border px-4 text-sm font-medium hover:bg-muted"><Plus size={16} aria-hidden />{t('add')}</button>
                 )}
                 {checks.length > 0 && canRun && (
                     <button type="button" onClick={() => runAll.mutate()} disabled={runAll.isPending} className="inline-flex min-h-10 items-center gap-2 rounded-lg border px-4 text-sm font-medium hover:bg-muted disabled:opacity-50">

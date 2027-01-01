@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
@@ -11,7 +11,6 @@ import { Select } from '@/components/ui/Select';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { problemSolutionsApi, type Expected, type ProblemSolution, type ProblemSolutions } from '@/lib/problemSolutions';
 import { preferredLanguage } from '@/lib/codeDraft';
-import { useConfirm } from '@/components/providers/ConfirmProvider';
 import { inputClass } from './Fold';
 
 const MAX_SOURCE = 65536; // claoj/service/solution
@@ -22,7 +21,7 @@ const draftOf = (s: ProblemSolution): Draft => ({ name: s.name, language_id: s.l
 const same = (a: Draft, b: Draft) => a.name === b.name && a.language_id === b.language_id && a.source === b.source && a.expected === b.expected;
 
 /** Writes one code of a problem: the sample code, or a check code with its name and what is expected of it. */
-export function SolutionForm({ code, main, solution, languages, canRun, onChange, onDone, children }: {
+export function SolutionForm({ code, main, solution, languages, canRun, onChange, onDone, onClose, onDirty, children }: {
     code: string;
     main?: boolean;
     /** What is stored; nothing for a new one. */
@@ -32,13 +31,16 @@ export function SolutionForm({ code, main, solution, languages, canRun, onChange
     canRun: boolean;
     /** The codes as the server answers after every step. */
     onChange: (all: ProblemSolutions) => void;
-    /** Closes the form of a check code. */
+    /** After a save. */
     onDone?: () => void;
+    /** Closes the form of a check code. */
+    onClose?: () => void;
+    /** Whether something is typed that is not stored. */
+    onDirty?: (dirty: boolean) => void;
     children?: ReactNode;
 }) {
     const t = useTranslations('Admin.problemSample');
     const tRestriction = useTranslations('Restriction');
-    const confirm = useConfirm();
     const id = useId();
     const fileRef = useRef<HTMLInputElement>(null);
     const goRef = useRef<HTMLButtonElement>(null);
@@ -49,6 +51,7 @@ export function SolutionForm({ code, main, solution, languages, canRun, onChange
     const edit = (change: Partial<Draft>) => setDraft(d => ({ ...d, ...change }));
 
     const dirty = base ? !same(draft, draftOf(base)) : draft.source !== '' || draft.name !== '';
+    useEffect(() => { onDirty?.(dirty); });
     // Somebody saved meanwhile: take it over, unless that would lose what is typed here.
     const theirs = solution && solution.version !== base?.version ? solution : undefined;
     if (theirs && (!dirty || same(draft, draftOf(theirs)))) take(theirs);
@@ -86,7 +89,6 @@ export function SolutionForm({ code, main, solution, languages, canRun, onChange
 
     const ready = draft.source.trim() !== '' && (main || draft.name.trim() !== '') && draft.language_id > 0;
     const go = () => { if (ready && !save.isPending && !theirs) save.mutate({ run: canRun }); };
-    const close = async () => { if (!dirty || await confirm(t('closeUnsaved'))) onDone?.(); };
     const onKey = (e: KeyboardEvent) => {
         if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 's') return;
         e.preventDefault();
@@ -140,7 +142,7 @@ export function SolutionForm({ code, main, solution, languages, canRun, onChange
                 </button>
                 <input ref={fileRef} type="file" hidden data-testid="solution-file" onChange={e => { void open(e.target.files?.[0]); e.target.value = ''; }} />
                 <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
-                    {onDone && <button type="button" onClick={() => void close()} className="min-h-10 rounded-lg px-3 text-sm font-medium hover:bg-muted">{t('close')}</button>}
+                    {onClose && <button type="button" onClick={onClose} className="min-h-10 rounded-lg px-3 text-sm font-medium hover:bg-muted">{t('close')}</button>}
                     <button
                         ref={goRef}
                         type="button"

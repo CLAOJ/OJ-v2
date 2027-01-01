@@ -5372,7 +5372,7 @@
       "hideConfirmFinal": "Hide this problem? Solvers will not be able to open it. You may not publish it again yourself; site staff would have to.",
       "noRightToHide": "You may not hide the problem. Ask site staff.",
       "movedNotPublished": "Saved under the new code. The problem is not public yet; press Publish again.",
-      "byHandOff": "The problem is public and has no tests. Turning this off means nobody can submit. Turn it off anyway?"
+      "byHandOff": "The problem is public and its list of tests is empty. If the judges have no tests either, turning this off means nobody can submit. Turn it off anyway?"
     },
     "problemSample": {
       "loadFailed": "The codes of the problem could not be loaded.",

@@ -446,6 +446,7 @@ describe('who reaches the import', () => {
         [['judge.add_problem', 'judge.edit_own_problem'], true],
         [['judge.add_problem', 'judge.edit_all_problem'], true],
         [['judge.add_problem'], false],
+        [['judge.edit_own_problem'], false],
     ])('with %j creating offers it: %s', async (permissions, shown) => {
         mockUser = { username: 'setter', permissions, profile: { id: 1 } };
         show(<CreateProblemPage />);
