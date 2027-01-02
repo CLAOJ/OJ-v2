@@ -52,8 +52,8 @@ claoj/api/v2/admin/polygon_{import,endpoints}.go, problem_draft.go, problem_data
 claoj/api/v2/suggestion_review.go, claoj/suggestion/  notes of a package
 docs/openapi/openapi.yaml, docs/{database,deployment,follow-ups}.md
 claoj-web/src/components/admin/problem-steps/{PolygonImport,TestsPart}.tsx
-claoj-web/src/components/admin/problem-data/ReorderTests.tsx
-claoj-web/src/lib/{adminApi,packageNotes}.ts         packageNotes.ts new
+claoj-web/src/components/admin/problem-steps/packageNotes.ts   wording of notes (new)
+claoj-web/src/lib/{adminApi,testOrder,utils}.ts
 claoj-web/src/app/[locale]/admin/suggestions/[id]/page.tsx
 claoj-web/src/i18n/{en,vi}.json
 ```

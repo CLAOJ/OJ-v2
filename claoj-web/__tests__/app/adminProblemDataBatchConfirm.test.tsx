@@ -178,6 +178,20 @@ describe('tests the judges did not get', () => {
     });
 });
 
+it('counts and numbers tests only, with the points of a single one', async () => {
+    renderPage({ test_cases: [
+        { id: 1, order: 1, type: 'S', points: 2.5, input_file: '', output_file: '' },
+        { id: 2, order: 2, type: 'C', points: null, input_file: 'a.in', output_file: 'a.out' },
+        { id: 3, order: 3, type: 'E', input_file: '', output_file: '' },
+        { id: 4, order: 4, type: 'C', points: 33.333333, input_file: 'b.in', output_file: 'b.out' },
+    ] });
+    expect(await screen.findByText('Tests (2)')).toBeInTheDocument();
+    expect(screen.getByText(/Subtask 1 .*2\.5 /)).toBeInTheDocument();
+    expect(screen.getByText(/^33\.333 /)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete 2' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete 4' })).not.toBeInTheDocument();
+});
+
 describe('the order of tests', () => {
     beforeEach(() => jest.clearAllMocks());
     const reverse = async () => {

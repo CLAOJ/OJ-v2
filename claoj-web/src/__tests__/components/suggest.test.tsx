@@ -310,6 +310,18 @@ describe('ReviewPage', () => {
         suggestion: { id: 9, kind: 'problem', state: 'waiting', title: 'Chia kẹo', author: 'lan', sent_at: '2026-12-01T00:00:00Z', comment: '', editable: false, public: false, spam: false },
         content: { problem: { name: 'Chia kẹo', statement: 'Task', statement_file: {}, archive: {} } },
     });
+    it('words what the package said in the accepted problem', async () => {
+        mockUser = { username: 'setter', permissions: [] };
+        const waiting = detail(1);
+        answers['/suggestion/9'] = { ...waiting, drafts: [], suggestion: { ...waiting.suggestion, state: 'accepted', result_id: 4, result_code: 'keo' }, notes: [
+            { code: 'package_note', problem: 'keo', message: { code: 'pictures_left_out', args: { files: 'old.eps' }, text: 'raw' } },
+            { code: 'package_note', problem: 'keo', message: { code: 'of_a_newer_server', args: {}, text: 'The text of the server' } },
+        ] };
+        show(<ReviewPage />);
+        expect(await screen.findByText(/old\.eps/)).toBeInTheDocument();
+        expect(screen.queryByText('raw')).not.toBeInTheDocument();
+        expect(screen.getByText('The text of the server')).toBeInTheDocument();
+    });
     it('sends the decision with the message and the version, and keeps the message when the suggestion changed', async () => {
         mockUser = { username: 'setter', permissions: [] };
         answers['/suggestion/9'] = detail(1);

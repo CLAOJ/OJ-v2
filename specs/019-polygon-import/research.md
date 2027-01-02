@@ -46,6 +46,7 @@ An older version reads whole doubles without trouble and fails on decimals; see 
 
 **Decision**: the stored program is one file. Each `#include "…"` of a header of the package is replaced by the header, with `#line` before every part, so an error still names the file and line it was written in. Headers are looked for beside the including file, then among the package's resources by name. Comments and texts are skipped.
 
+- `#include <…>` is replaced too when the package holds such a file and it is no standard header; otherwise it stays, without a note.
 - `testlib.h` stays an include: the judge has 0.9.41 in `/usr/include`. All real packages carry their own.
 - Names of standard headers in quotes (`bits/stdc++.h`, `iostream`) stay as they are, unless the package holds such a file. `windows.h`, `conio.h` and `io.h` are not among them: the judge runs Linux.
 - `#pragma once` becomes an include guard, because there is one file now.

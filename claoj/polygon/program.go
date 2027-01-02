@@ -21,6 +21,9 @@ var maxProgram = 8 << 20
 // maxHeaders is how often headers may be put into one program.
 const maxHeaders = 1000
 
+// maxIncludes is how many include lines of a program and its headers are looked at.
+const maxIncludes = 10_000
+
 // testlib.h is the judge's own: every package carries one, of any age.
 const testlibHeader = "testlib.h"
 
@@ -28,7 +31,16 @@ const testlibHeader = "testlib.h"
 // the lines that include them, and #line before each part, so an error still names the
 // right file and line. A file that needs none is returned as it is.
 func (p *Package) Program(dir, file string) (string, []Message, error) {
-	x := &expander{p: p, dir: dir, program: file, noted: map[string]bool{}}
+	x := &expander{p: p, dir: dir, program: file, noted: map[string]bool{}, resources: map[string]string{}}
+	for _, resource := range p.resources {
+		name := path.Base(strings.ReplaceAll(resource, `\`, "/"))
+		if x.resources[name] != "" {
+			continue
+		}
+		if file, there, err := p.at(dir, resource); err == nil && there {
+			x.resources[name] = file
+		}
+	}
 	source, err := x.read(file)
 	if err != nil {
 		return "", nil, err
@@ -46,8 +58,12 @@ type expander struct {
 	out     strings.Builder
 	within  []string // the files being expanded, the innermost last
 	headers int      // put in so far
+	lines   int      // include lines looked at
+	size    int      // bytes read: a header may be read often and leave nothing in out
 	notes   []Message
 	noted   map[string]bool
+
+	resources map[string]string // the file of each resource, by its name without folders
 }
 
 func (x *expander) read(file string) (string, error) {
@@ -58,6 +74,9 @@ func (x *expander) read(file string) (string, error) {
 	}
 	if info.Size() > int64(maxProgram) {
 		return "", x.tooBig(file)
+	}
+	if x.size += int(info.Size()); x.size > maxProgram {
+		return "", x.tooBig(x.program)
 	}
 	source, err := os.ReadFile(full)
 	return string(source), err
@@ -86,7 +105,16 @@ func (x *expander) add(file, source string, conditional bool) error {
 		if d.kind != "include" {
 			continue
 		}
+		if x.lines++; x.lines > maxIncludes {
+			return BadFile("program", x.program, fmt.Sprintf("it and its headers have more than %d include lines", maxIncludes))
+		}
+		if d.angled && standardHeader(d.name) {
+			continue
+		}
 		header, known := x.find(file, d.name)
+		if d.angled && !known {
+			continue // most likely a library of the compiler
+		}
 		if !known {
 			if err := x.missing(d.name, conditional || d.conditional); err != nil {
 				return err
@@ -124,12 +152,19 @@ func (x *expander) addHeader(header string, conditional bool) error {
 	source = strings.TrimPrefix(source, "\ufeff")
 	// #pragma once knows files only, and there is one file now.
 	before, after := "", "\n"
-	for _, d := range slices.Backward(directives(source)) {
+	var kept strings.Builder
+	done := 0
+	for _, d := range directives(source) {
 		if d.kind == "once" {
-			source = source[:d.start] + source[d.end:]
-			guard := "CLAOJ_ONCE_" + notNameRe.ReplaceAllString(header, "_")
-			before, after = fmt.Sprintf("#ifndef %s\n#define %s\n", guard, guard), "\n#endif\n"
+			kept.WriteString(source[done:d.start])
+			done = d.end
 		}
+	}
+	if done > 0 {
+		kept.WriteString(source[done:])
+		source = kept.String()
+		guard := "CLAOJ_ONCE_" + notNameRe.ReplaceAllString(header, "_")
+		before, after = fmt.Sprintf("#ifndef %s\n#define %s\n", guard, guard), "\n#endif\n"
 	}
 	if err := x.write(fmt.Sprintf("%s#line 1 %s\n", before, lineName(header))); err != nil {
 		return err
@@ -160,16 +195,11 @@ func (x *expander) find(from, name string) (file string, known bool) {
 	if x.p.Root != "" {
 		folder = strings.TrimPrefix(strings.TrimPrefix(folder, x.p.Root), "/")
 	}
-	tries := []string{path.Join(folder, name)}
-	for _, resource := range x.p.resources {
-		if path.Base(strings.ReplaceAll(resource, `\`, "/")) == name {
-			tries = append(tries, resource)
-		}
+	if file, there, err := x.p.at(x.dir, path.Join(folder, name)); err == nil && there {
+		return file, true
 	}
-	for _, try := range tries {
-		if file, there, err := x.p.at(x.dir, try); err == nil && there {
-			return file, true
-		}
+	if file := x.resources[name]; file != "" {
+		return file, true
 	}
 	return "", standardHeader(name)
 }
@@ -218,16 +248,19 @@ type directive struct {
 	start, end  int // where its text is, without the end of the line
 	line        int // from 1
 	conditional bool
+	angled      bool // include <name>
 }
 
 var directiveRe = regexp.MustCompile(`^[ \t]*#[ \t]*(?:` +
-	`(include)[ \t]*"([^"\r\n]+)"` +
+	`(include)[ \t]*("[^"\r\n]+"|<[^>\r\n]+>)` +
 	`|pragma[ \t]+(once)\b` +
 	`|(if)[ \t]*![ \t]*defined[ \t]*\(?[ \t]*(\w+)[ \t]*\)?[ \t]*(?:\r?\n|$)` +
 	`|(ifndef|define)[ \t]+(\w+)` +
 	`|(ifdef|if|elif|else|endif)\b)`)
 
 // directives lists them in order. What stands in a comment or a text is left out.
+// The source comes from strangers and may be megabytes: nothing here may look at the
+// same part again and again.
 func directives(s string) []directive {
 	var found []directive
 	line := 1
@@ -244,7 +277,7 @@ func directives(s string) []directive {
 				}
 				switch {
 				case group(1) != "":
-					d.kind, d.name = "include", group(2)
+					d.kind, d.name, d.angled = "include", group(2)[1:len(group(2))-1], group(2)[0] == '<'
 				case group(3) != "":
 					d.kind = "once"
 				case group(4) != "":
@@ -262,6 +295,11 @@ func directives(s string) []directive {
 		}
 		end := i + 1
 		switch {
+		case s[i] == ' ', s[i] == '\t':
+			// All of them at once: directiveRe reads over them too.
+			for end < len(s) && (s[end] == ' ' || s[end] == '\t') {
+				end++
+			}
 		case s[i] == '\n':
 			fresh = true
 			line++
@@ -283,7 +321,7 @@ func directives(s string) []directive {
 			continue // a directive may follow a comment
 		case s[i] == '"' && i > 0 && s[i-1] == 'R' && (i < 2 || !isWord(s[i-2]) || strings.ContainsRune("uUL8", rune(s[i-2]))):
 			end = i + 1
-			if open := strings.IndexByte(s[i:], '('); open > 0 && open <= 17 {
+			if open := strings.IndexByte(s[i:min(len(s), i+18)], '('); open > 0 {
 				end = after(s, i+open, ")"+s[i+1:i+open]+`"`)
 			}
 		case s[i] == '"', s[i] == '\'' && (i == 0 || !isWord(s[i-1])): // not the ' of 1'000
@@ -298,21 +336,37 @@ func directives(s string) []directive {
 
 	// The guard around a whole header is no condition.
 	var open []bool
+	conditions := 0 // how many of open are true
+	push := func(condition bool) {
+		open = append(open, condition)
+		if condition {
+			conditions++
+		}
+	}
+	pop := func() {
+		if open[len(open)-1] {
+			conditions--
+		}
+		open = open[:len(open)-1]
+	}
 	for i := range found {
 		switch d := &found[i]; d.kind {
 		case "if", "ifdef":
-			open = append(open, true)
+			push(true)
 		case "ifndef":
 			guard := i+1 < len(found) && found[i+1].kind == "define" && found[i+1].name == d.name
-			open = append(open, !guard)
+			push(!guard)
 		case "elif", "else":
 			if len(open) > 0 {
-				open[len(open)-1] = true
+				pop()
+				push(true)
 			}
 		case "endif":
-			open = open[:max(0, len(open)-1)]
+			if len(open) > 0 {
+				pop()
+			}
 		default:
-			d.conditional = slices.Contains(open, true)
+			d.conditional = conditions > 0
 		}
 	}
 	return found

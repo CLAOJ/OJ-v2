@@ -13,7 +13,7 @@
 - [X] T002 `WidenTestPoints` in `claoj/models/test_points.go`: MariaDB only, type read before and after, `GET_LOCK` on one connection, `lock_wait_timeout` 30 s, `points DOUBLE NULL`; called in `claoj/main.go` after `MigrateV2Owned`, which stops the server on an error. Test against MariaDB: whole numbers, empty and large values stay, two at once, a second run does nothing, an error is returned when the type is not double afterwards (FR-023, R4)
 - [X] T003 `Points *float64` in `claoj/models/problem_data.go`, its JSON in `claoj/api/v2/admin/problem_data.go`, `Points float64` in `claoj/problemdata/write.go`, `judgeCases`, `claoj/cmd/dev-seed/seed.go`. Tests: 2 is written as `2` and 2.5 as `2.5` in JSON and `init.yml`; files of existing problems do not change (FR-004, FR-005, R3)
 - [X] T004 `subtask_points` takes a decimal above 0 and at most 1,000,000 in `claoj/api/v2/admin/problem_data.go`, and its field in `claoj-web/src/components/admin/problem-steps/TestsPart.tsx` (FR-004)
-- [X] T005 [P] Points shown with at most three decimals in `TestsPart.tsx`, `claoj-web/src/components/admin/problem-data/ReorderTests.tsx`, the submission page and the admin submission pages, with one formatter in `claoj-web/src/lib/` (FR-005)
+- [X] T005 [P] Points shown with at most three decimals in `TestsPart.tsx`, the submission page and the admin submission pages, with one formatter in `claoj-web/src/lib/` (FR-005)
 
 **Checkpoint**: existing problems look, score and sync as before.
 
@@ -51,7 +51,7 @@
 
 **Independent test**: quickstart 7.
 
-- [X] T017 [US4] Count and numbers of tests without the rows around subtasks in `TestsPart.tsx` and `ReorderTests.tsx` (FR-016)
+- [X] T017 [US4] Count and numbers of tests without the rows around subtasks in `TestsPart.tsx`, counted in `claoj-web/src/lib/testOrder.ts` (FR-016)
 - [X] T018 [US4] Storing and removing a picture in `claoj/media/`, used by `claoj/api/v2/admin_markdown_image.go` without a change for its callers (FR-017, R9)
 - [X] T019 [US4] Pictures in `claoj/polygon/markdown.go` through a function of the caller; the import stores them under who imports and takes them back when creating fails; the preview only checks; `pictures_left_out`. Tests: endings, missing, `.eps`, over 2 MB, more than 50, a name that leaves the folder, creating that fails afterwards (FR-017, FR-020, FR-021, R9)
 - [X] T020 [US4] Notes on the statement from the server, one wording in `claoj-web/src/components/admin/problem-steps/packageNotes.ts`, names of the present parts in every note, in Vietnamese and English (FR-019)

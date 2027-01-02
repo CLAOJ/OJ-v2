@@ -426,7 +426,7 @@ export default function SubmissionPageContent({ params, initial, greeting = null
                                     </span>
                                 ) : (
                                     sub.case_total > 0 && (
-                                        <span className="text-sm text-muted-foreground font-medium">/{sub.case_total}</span>
+                                        <span className="text-sm text-muted-foreground font-medium">/{formatTestPts(sub.case_total)}</span>
                                     )
                                 )}
                             </div>

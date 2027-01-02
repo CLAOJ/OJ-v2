@@ -1,11 +1,13 @@
 package polygon
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 )
@@ -39,6 +41,8 @@ func TestProgram(t *testing.T) {
 			want: "int x;\n#line 1 \"a.h\"\nint a;\n\n#line 2 \"c.cpp\"\n // why\nint y;\n"},
 		"a resource": {files: map[string]string{"files/c.cpp": "#include \"a.h\"", "lib/a.h": "int a;"}, resources: []string{"lib/a.h"},
 			want: "#line 1 \"a.h\"\nint a;\n\n#line 1 \"c.cpp\"\n"},
+		"in angle brackets": {files: map[string]string{"files/c.cpp": "#include <vector>\n#include <a.h>\n", "files/a.h": "int a;", "files/vector": "old"},
+			want: "#include <vector>\n#line 1 \"a.h\"\nint a;\n\n#line 2 \"c.cpp\"\n\n"},
 		"a folder": {files: map[string]string{"files/c.cpp": "#include \"../lib/a.h\"", "lib/a.h": "#include \"b.inc\"\n", "lib/b.inc": "1"},
 			want: "#line 1 \"a.h\"\n#line 1 \"b.inc\"\n1\n\n#line 1 \"a.h\"\n\n\n\n#line 1 \"c.cpp\"\n"},
 		"once": {files: map[string]string{"files/c.cpp": "#include \"a.h\"", "files/a.h": "#pragma once\nint a;"},
@@ -146,4 +150,44 @@ func TestProgramCompiles(t *testing.T) {
 	files["files/a.h"], files["files/c.cpp"] = "typedef long long l2;\n", files["files/c.cpp"]+"broken;\n"
 	out, _, _ = compile()
 	require.Contains(t, string(out), "c.cpp:7:")
+}
+
+// A program of some megabytes is read in one go, whatever stands in it.
+func TestProgramOfStrangers(t *testing.T) {
+	const size = 2 << 20
+	fill := func(part string) string { return strings.Repeat(part, size/len(part)) }
+	nested := strings.Builder{}
+	for i := range size / 30 {
+		fmt.Fprintf(&nested, "#ifndef A%d\n#define A%d\n", i, i)
+	}
+	for name, c := range map[string]struct {
+		program, header string
+		refused         bool
+	}{
+		"blanks":            {program: fill(" ")},
+		"tabs in each line": {program: fill("\t\t\t\t\t\t\t\tx\n")},
+		"open raw texts":    {program: fill(`R"`)},
+		"open comments":     {program: fill("/*")},
+		"quotes":            {program: fill(`"'`)},
+		"nested guards":     {program: nested.String()},
+		"pragma once":       {program: `#include "a.h"`, header: fill("#pragma once\n")},
+		"once, many times":  {program: strings.Repeat("#include \"a.h\"\n", 900), header: fill("#pragma once\n"), refused: true},
+		"include lines":     {program: fill("#include \"cstdio\"\n"), refused: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			files := map[string]string{"files/check.cpp": c.program}
+			if c.header != "" {
+				files["files/a.h"] = c.header
+			}
+			dir, p := programPackage(t, "", files)
+			start := time.Now()
+			_, _, err := p.Program(dir, "files/check.cpp")
+			if took := time.Since(start); took > 5*time.Second {
+				t.Errorf("took %v", took)
+			}
+			if (err != nil) != c.refused {
+				t.Errorf("refused %v: %v", c.refused, err)
+			}
+		})
+	}
 }
