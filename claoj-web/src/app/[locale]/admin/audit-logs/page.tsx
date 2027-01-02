@@ -10,6 +10,7 @@ import { formatDate } from '@/lib/date';
 import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { PaginationBar } from '@/components/ui/PaginationBar';
+import { Select } from '@/components/ui/Select';
 
 const ACTIONS = ['CREATE', 'UPDATE', 'DELETE', 'VIEW'] as const;
 const field = 'h-11 sm:h-9 px-3 rounded-md border bg-card text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-ring/40';
@@ -63,18 +64,18 @@ export default function AdminAuditLogPage() {
             <div className="flex flex-wrap items-end gap-3">
                 <label className="flex flex-col gap-1 text-xs text-muted-foreground">
                     {t('auditLog.columns.action')}
-                    <select className={field} value={filters.action ?? ''} onChange={e => setFilter('action', e.target.value)}>
+                    <Select className="sm:h-9 sm:w-44" value={filters.action ?? ''} onChange={e => setFilter('action', e.target.value)}>
                         <option value="">{t('auditLog.all')}</option>
                         {ACTIONS.map(a => <option key={a} value={a}>{t(`auditLog.actions.${a}`)}</option>)}
-                    </select>
+                    </Select>
                 </label>
                 <label className="flex flex-col gap-1 text-xs text-muted-foreground">
                     {t('auditLog.columns.status')}
-                    <select className={field} value={filters.status ?? ''} onChange={e => setFilter('status', e.target.value)}>
+                    <Select className="sm:h-9 sm:w-44" value={filters.status ?? ''} onChange={e => setFilter('status', e.target.value)}>
                         <option value="">{t('auditLog.all')}</option>
                         <option value="success">{t('auditLog.statuses.success')}</option>
                         <option value="failure">{t('auditLog.statuses.failure')}</option>
-                    </select>
+                    </Select>
                 </label>
                 <label className="flex flex-col gap-1 text-xs text-muted-foreground">
                     {t('auditLog.columns.resource')}

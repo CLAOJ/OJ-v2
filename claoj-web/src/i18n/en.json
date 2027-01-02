@@ -4605,7 +4605,9 @@
       "revisionsLabel": "Revisions",
       "parentLabel": "Parent comment",
       "noParent": "None (root comment)",
-      "parentReadOnlyHint": "The parent cannot change after posting; moving a comment in the reply tree is not supported."
+      "parentReadOnlyHint": "The parent cannot change after posting; moving a comment in the reply tree is not supported.",
+      "typeFilter": "Kind of comment",
+      "stateFilter": "State of the comment"
     },
     "Tickets": {
       "detailsTitle": "Details",

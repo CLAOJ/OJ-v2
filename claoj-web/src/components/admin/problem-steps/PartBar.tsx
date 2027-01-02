@@ -5,6 +5,7 @@ import { AlertTriangle, Check, Circle, CircleAlert } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { PART_OF, partsOf, partState, type Part } from '@/lib/problemSteps';
 import type { AdminProblemDetail } from '@/types';
+import { Select } from '@/components/ui/Select';
 
 const ICONS = { done: Check, missing: AlertTriangle, look: CircleAlert, plain: Circle };
 const COLOURS = { done: 'text-success', missing: 'text-destructive', look: 'text-warning', plain: 'text-muted-foreground' };
@@ -15,16 +16,16 @@ export function PartBar({ problem, part, onPart }: { problem: AdminProblemDetail
     const parts = partsOf(problem);
     return (
         <nav aria-label={t('label')}>
-            <select
+            <Select
                 aria-label={t('label')}
                 value={part}
                 onChange={e => onPart(e.target.value as Part)}
-                className="h-12 w-full rounded-lg border bg-card px-3 text-base font-medium md:hidden"
+                className="h-12 font-medium md:hidden"
             >
                 {parts.map((p, i) => (
                     <option key={p} value={p}>{`${i + 1}/${parts.length} ${t(`parts.${p}`)} · ${t(`states.${partState(p, problem).words}`)}`}</option>
                 ))}
-            </select>
+            </Select>
             <ol className="hidden overflow-hidden rounded-lg border bg-card md:flex">
                 {parts.map((p, i) => {
                     const { words, kind } = partState(p, problem);

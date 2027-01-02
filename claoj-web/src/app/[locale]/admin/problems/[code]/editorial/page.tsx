@@ -15,6 +15,7 @@ import LoadingSpinner from '@/components/common/LoadingSpinner';
 import { toLocalInput } from '@/lib/adminForms';
 import { adminHref } from '@/lib/adminLinks';
 import { useSeededDraft } from '@/hooks/useSeededDraft';
+import { Select } from '@/components/ui/Select';
 
 interface EditorialDraft {
     content: string;
@@ -295,15 +296,14 @@ export default function AdminSolutionEditorPage() {
                     </div>
                     <div>
                         <label htmlFor="editorial-language" className="block text-sm font-medium mb-1">{t('admin.language')}</label>
-                        <select
+                        <Select
                             id="editorial-language"
                             value={form.language}
                             onChange={(e) => setField({ language: e.target.value })}
-                            className="w-full p-2 border rounded-lg bg-card max-sm:text-base"
                         >
                             <option value="en">{t('admin.translation_language_en')}</option>
                             <option value="vi">{t('admin.translation_language_vi')}</option>
-                        </select>
+                        </Select>
                     </div>
                 </div>
 

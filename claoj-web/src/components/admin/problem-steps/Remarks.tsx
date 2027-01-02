@@ -8,6 +8,7 @@ import { Check, CircleAlert, Loader2 } from 'lucide-react';
 import { REMARK_PART, problemCheckApi, type CheckRemark, type ProblemCheck } from '@/lib/problemCheck';
 import { seconds } from '@/lib/problemSolutions';
 import type { Part } from '@/lib/problemSteps';
+import { Select } from '@/components/ui/Select';
 
 const linkClass = 'min-h-10 font-medium text-primary underline underline-offset-4 disabled:opacity-50 sm:min-h-8';
 /** So many of one kind are listed; the rest is counted. */
@@ -109,9 +110,9 @@ function AddExamples({ code, examples }: { code: string; examples: { input: stri
             {subtasks > 0 && (
                 <label className="flex items-center gap-2">
                     {t('intoSubtask')}
-                    <select value={subtask} onChange={e => setSubtask(Number(e.target.value))} className="h-10 rounded-lg border bg-card px-2 max-sm:text-base">
+                    <Select value={subtask} onChange={e => setSubtask(Number(e.target.value))} className="w-20">
                         {Array.from({ length: subtasks }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
-                    </select>
+                    </Select>
                 </label>
             )}
             <button type="button" className={`inline-flex items-center gap-1.5 ${linkClass}`} disabled={add.isPending} onClick={() => add.mutate()}>

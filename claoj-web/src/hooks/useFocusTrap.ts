@@ -59,6 +59,16 @@ function isTabbable(el: HTMLElement): boolean {
     return true;
 }
 
+/** Escape shuts the open list of a select box and nothing else. */
+function inOpenList(target: EventTarget | null) {
+    const box = target instanceof Element ? target.closest('select') : null;
+    try {
+        return !!box?.matches(':open');
+    } catch {
+        return false; // a browser without :open
+    }
+}
+
 /**
  * jsdom (and SSR) has no layout, so every element reports zero client rects and
  * `offsetParent === null`; reading that as "hidden" would leave every dialog
@@ -197,7 +207,7 @@ export function useFocusTrap({
             // the document in this app, so its synthetic handler and this native
             // listener both sit on `document`, where stopPropagation cannot hide
             // the event: defaultPrevented is the only signal that works.
-            if (e.key !== 'Escape' || e.defaultPrevented || !isTopmost() || hidden()) return;
+            if (e.key !== 'Escape' || e.defaultPrevented || inOpenList(e.target) || !isTopmost() || hidden()) return;
             onEscapeRef.current?.();
         };
 

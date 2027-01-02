@@ -21,6 +21,7 @@ import {
     TableRow,
 } from '@/components/ui/Table';
 import { ClipboardList, Search } from 'lucide-react';
+import { Select } from '@/components/ui/Select';
 
 const FILTER_KEYS = ['search', 'state'] as const;
 const PAGE_SIZE = 20;
@@ -66,17 +67,17 @@ export default function AdminOrganizationRequestsPage() {
                         className="w-full h-10 pl-10 pr-4 rounded-md bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                     />
                 </div>
-                <select
+                <Select
                     value={state}
                     onChange={(e) => setFilters({ state: e.target.value })}
                     aria-label={t('organizationRequests.stateFilter')}
-                    className="h-10 px-3 rounded-md bg-card border text-base sm:text-sm focus:ring-2 focus:ring-primary/20 outline-none sm:w-56"
+                    className="sm:w-56"
                 >
                     <option value="">{t('organizationRequests.stateAll')}</option>
                     <option value="P">{t('organizationRequests.stateP')}</option>
                     <option value="A">{t('organizationRequests.stateA')}</option>
                     <option value="R">{t('organizationRequests.stateR')}</option>
-                </select>
+                </Select>
             </div>
 
             <div className="border rounded-lg overflow-hidden">

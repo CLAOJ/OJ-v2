@@ -4605,7 +4605,9 @@
       "revisionsLabel": "Số lần sửa",
       "parentLabel": "Bình luận cha",
       "noParent": "Không (bình luận gốc)",
-      "parentReadOnlyHint": "Không thể đổi bình luận cha sau khi đăng; việc di chuyển bình luận trong cây trả lời không được hỗ trợ."
+      "parentReadOnlyHint": "Không thể đổi bình luận cha sau khi đăng; việc di chuyển bình luận trong cây trả lời không được hỗ trợ.",
+      "typeFilter": "Loại bình luận",
+      "stateFilter": "Trạng thái bình luận"
     },
     "Tickets": {
       "detailsTitle": "Thông tin yêu cầu",

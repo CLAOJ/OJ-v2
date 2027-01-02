@@ -12,10 +12,10 @@
 
 First, because the other parts use it. **Independent test**: quickstart 5.
 
-- [ ] T002 [US2] `claoj-web/src/components/ui/Select.tsx` and its block in `claoj-web/src/app/[locale]/globals.css`: box and list from the theme tokens, groups, ✓, highlight, states disabled and in error, 44 px on phones, 150 ms and none with less motion, list no wider than the screen; small size for tables and the editor; `loading` and `empty`, which say so and keep the box shut; a stored value that is not offered shows as "(không còn hỗ trợ)". Without support: the list of the system in the colours of the mode (FR-009 to FR-014, R1, R2)
-- [ ] T003 [US2] The 41 raw `<select>` outside `Select.tsx` in `claoj-web/src/` use `Select`, with the same values, first choice, label and effect; `TagSelect`, `EditorThemeSelect` and `PartBar` too; classes that only drew the old box go (FR-015)
-- [ ] T004 [US2] `claoj-web/src/__tests__/selects.test.ts` fails on `<select` outside `ui/Select.tsx` (FR-016, SC-003, R3)
-- [ ] T005 [US2] All pages with a box looked at in light and dark, at 375 and 1440 px, in Chromium, WebKit and Firefox; one of each shape by keyboard only, in a dialog and in a scrolling table; names and contrast checked; opening of `/problems` before and after (FR-010, FR-013, SC-004 to SC-006)
+- [X] T002 [US2] `claoj-web/src/components/ui/Select.tsx` and its block in `claoj-web/src/app/[locale]/globals.css`: box and list from the theme tokens, groups, ✓, highlight, states disabled and in error, 44 px on phones, 150 ms and none with less motion, list no wider than the screen; small size for tables and the editor; `loading` and `empty`, which say so and keep the box shut; a stored value that is not offered shows as "(không còn hỗ trợ)". Without support: the list of the system in the colours of the mode (FR-009 to FR-014, R1, R2)
+- [X] T003 [US2] The 41 raw `<select>` outside `Select.tsx` in `claoj-web/src/` use `Select`, with the same values, first choice, label and effect; `TagSelect`, `EditorThemeSelect` and `PartBar` too; classes that only drew the old box go (FR-015)
+- [X] T004 [US2] `claoj-web/src/__tests__/selects.test.ts` fails on `<select` outside `ui/Select.tsx` (FR-016, SC-003, R3)
+- [X] T005 [US2] All pages with a box looked at in light and dark, at 375 and 1440 px, in Chromium, WebKit and Firefox; one of each shape by keyboard only, in a dialog and in a scrolling table; names and contrast checked; opening of `/problems` before and after (FR-010, FR-013, SC-004 to SC-006)
 
 **Checkpoint**: the whole site has one box. Could be released alone.
 

@@ -38,6 +38,7 @@ import { useConfirm } from '@/components/providers/ConfirmProvider';
 import { toast } from 'sonner';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
+import { Select } from '@/components/ui/Select';
 
 dayjs.extend(relativeTime);
 
@@ -228,7 +229,6 @@ export default function SubmissionListPage() {
         setPage(1);
     };
 
-    const filterSelectClass = 'w-full h-10 lg:h-12 bg-muted/30 border border-transparent rounded-md px-4 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:bg-background focus:border-muted-foreground/10 transition-all outline-none cursor-pointer';
 
     return (
         <div className="max-w-7xl mx-auto space-y-3 lg:space-y-4 lg:mt-4 pb-20">
@@ -370,15 +370,15 @@ export default function SubmissionListPage() {
                     <label htmlFor="submissions-organization" className="text-xs font-medium text-muted-foreground ml-1">{t('organizationLabel')}</label>
                     <div className="relative">
                         <Building2 className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground/40" size={16} />
-                        <select
+                        <Select
                             id="submissions-organization"
-                            className="w-full h-10 lg:h-12 bg-muted/30 border border-transparent rounded-md pl-11 lg:pl-12 pr-4 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:bg-background focus:border-muted-foreground/10 transition-all outline-none cursor-pointer"
+                            className="lg:h-12 pl-11 lg:pl-12 font-medium"
                             value={orgFilter}
                             onChange={(e) => { setOrgFilter(e.target.value); setPage(1); }}
                         >
                             <option value="">{t('allOrganizationsOption')}</option>
                             {organizations?.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
-                        </select>
+                        </Select>
                     </div>
                 </div>
 
@@ -387,10 +387,10 @@ export default function SubmissionListPage() {
                     below it so the selects stay level across the row. */}
                 <div className="space-y-2 sm:col-span-2 lg:col-span-1">
                     <label htmlFor="verdict-filter" className="text-xs font-medium text-muted-foreground ml-1">{t('verdictLabel')}</label>
-                    <select
+                    <Select
                         id="verdict-filter"
                         value=""
-                        className={filterSelectClass}
+                        className="lg:h-12 font-medium"
                         onChange={(e) => {
                             if (!e.target.value) return;
                             setResultFilters(addFilterValue(resultFilters, e.target.value));
@@ -401,7 +401,7 @@ export default function SubmissionListPage() {
                         {RESULTS.filter(r => !resultFilters.includes(r)).map(r => (
                             <option key={r} value={r}>{r}</option>
                         ))}
-                    </select>
+                    </Select>
                     {resultFilters.length > 0 && (
                         <div className="flex flex-wrap gap-1.5">
                             {resultFilters.map(r => (
@@ -423,10 +423,10 @@ export default function SubmissionListPage() {
 
                 <div className="space-y-2 sm:col-span-2">
                     <label htmlFor="language-filter" className="text-xs font-medium text-muted-foreground ml-1">{t('language')}</label>
-                    <select
+                    <Select
                         id="language-filter"
                         value=""
-                        className={filterSelectClass}
+                        className="lg:h-12 font-medium"
                         onChange={(e) => {
                             if (!e.target.value) return;
                             setLangFilters(addFilterValue(langFilters, e.target.value));
@@ -437,7 +437,7 @@ export default function SubmissionListPage() {
                         {(languages ?? []).filter(l => !langFilters.includes(l.key)).map(l => (
                             <option key={l.key} value={l.key}>{l.short_name || l.key}</option>
                         ))}
-                    </select>
+                    </Select>
                     {langFilters.length > 0 && (
                         <div className="flex flex-wrap gap-1.5">
                             {langFilters.map(key => {

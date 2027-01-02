@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import { cn, formatPts } from '@/lib/utils';
 import { PaginationBar } from '@/components/ui/PaginationBar';
+import { Select } from '@/components/ui/Select';
 
 /** Server-rendered first view (see page.tsx); any field may be missing if its fetch failed. */
 export interface ProblemsInitialData {
@@ -194,7 +195,6 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
             />
         </div>
     );
-    const fieldCls = 'w-full h-10 lg:h-12 bg-muted/30 border border-transparent rounded-md px-3 lg:px-4 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:bg-background focus:border-muted-foreground/10 transition-all outline-none cursor-pointer';
 
     const toggleSort = (field: string) => {
         if (sort === field) {
@@ -346,15 +346,15 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                         {/* Group */}
                         <div className="space-y-2">
                             <label htmlFor="problems-group" className="text-xs font-medium text-muted-foreground ml-1">{t('problemGroup')}</label>
-                            <select
+                            <Select
                                 id="problems-group"
-                                className={fieldCls}
+                                className="lg:h-12 font-medium"
                                 value={group}
                                 onChange={(e) => { setGroup(e.target.value); setPage(1); }}
                             >
                                 <option value="">{t('allGroups')}</option>
                                 {groups?.map(g => <option key={g.id} value={g.id}>{g.full_name}</option>)}
-                            </select>
+                            </Select>
                         </div>
 
                         {/* Types: v1's multi-select - chosen types as removable
@@ -388,7 +388,7 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                                         })}
                                     </div>
                                 )}
-                                <select
+                                <Select
                                     id="problem-types"
                                     value=""
                                     onChange={(e) => {
@@ -397,7 +397,7 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                                         setProblemTypes(addProblemType(problemTypes, id));
                                         setPage(1);
                                     }}
-                                    className={fieldCls}
+                                    className="lg:h-12 font-medium"
                                 >
                                     <option value="">{t('addTypePlaceholder')}</option>
                                     {types
@@ -407,7 +407,7 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                                         .map(pt => (
                                             <option key={pt.id} value={pt.id}>{pt.label}</option>
                                         ))}
-                                </select>
+                                </Select>
                             </div>
                         )}
 

@@ -9,6 +9,7 @@ import { useConfirm } from '@/components/providers/ConfirmProvider';
 import { adminProblemDataApi } from '@/lib/adminApi';
 import { apiErrorMessage } from '@/lib/apiError';
 import { Fold } from '../problem-steps/Fold';
+import { Select } from '@/components/ui/Select';
 
 export interface GradingData {
     checker?: string;
@@ -119,9 +120,9 @@ function GradingForm({ code, data, organizationOnly, onSaved }: ConfigTabProps &
                 <h3 className="font-semibold text-lg">{t('checkerConfigTitle')}</h3>
                 <div>
                     <label htmlFor="checker-type" className="block text-sm font-medium mb-2">{t('checkerTypeLabel')}</label>
-                    <select id="checker-type" className={field} value={checker} onChange={(e) => setChecker(e.target.value)}>
+                    <Select id="checker-type" value={checker} onChange={(e) => setChecker(e.target.value)}>
                         {CHECKERS.map((c) => <option key={c} value={c}>{c === 'bridged' ? t(organizationOnly ? 'customCheckerCompiled' : 'customCheckerOption') : c}</option>)}
-                    </select>
+                    </Select>
                     <p className="text-xs text-muted-foreground mt-1">{t(`checkerHints.${checker}`)}</p>
                 </div>
                 {checker === 'bridged' && fileRow('custom_checker', t(organizationOnly ? 'checkerFileCompiled' : 'checkerFileLabel'))}
@@ -136,9 +137,9 @@ function GradingForm({ code, data, organizationOnly, onSaved }: ConfigTabProps &
             <Fold title={t('graderConfigTitle')} set={data?.grader && data.grader !== 'standard' ? data.grader : undefined}>
                 <div>
                     <label htmlFor="grader-type" className="block text-sm font-medium mb-2">{t('graderTypeLabel')}</label>
-                    <select id="grader-type" className={field} value={grader} onChange={(e) => setGrader(e.target.value)}>
+                    <Select id="grader-type" value={grader} onChange={(e) => setGrader(e.target.value)}>
                         {GRADERS.filter((g) => !organizationOnly || g !== 'custom_judge' || g === data?.grader).map((g) => <option key={g} value={g}>{g}</option>)}
-                    </select>
+                    </Select>
                     <p className="text-xs text-muted-foreground mt-1">{t(`graderHints.${grader}`)}</p>
                 </div>
                 {grader === 'interactive' && fileRow('custom_grader', t('interactorFileLabel'))}

@@ -29,6 +29,7 @@ import {
 import { CloneProblemModal } from '@/components/admin/CloneProblemModal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { formatPts } from '@/lib/utils';
+import { Select } from '@/components/ui/Select';
 
 const FILTER_KEYS = ['search', 'is_public', 'group_id', 'lacks', 'creator', 'year', 'sort', 'order'] as const;
 /** What the list can be searched for besides what a problem lacks. */
@@ -115,28 +116,28 @@ export default function AdminProblemPage() {
                             onChange={(e) => setFilters({ search: e.target.value })}
                         />
                     </div>
-                    <select
+                    <Select
                         aria-label={t('problems.visibilityFilter')}
-                        className="h-10 px-3 rounded-xl bg-card border max-sm:text-base"
+                        className="sm:w-48"
                         value={filters.is_public ?? ''}
                         onChange={(e) => setFilters({ is_public: e.target.value })}
                     >
                         <option value="">{t('problems.visibilityAll')}</option>
                         <option value="true">{t('problems.publicBadge')}</option>
                         <option value="false">{t('problems.privateBadge')}</option>
-                    </select>
-                    <select
+                    </Select>
+                    <Select
                         aria-label={t('problems.groupFilter')}
-                        className="h-10 px-3 rounded-xl bg-card border max-sm:text-base"
+                        className="sm:w-48"
                         value={filters.group_id ?? ''}
                         onChange={(e) => setFilters({ group_id: e.target.value })}
                     >
                         <option value="">{t('problems.groupAll')}</option>
                         {groups?.data.map(g => <option key={g.id} value={g.id}>{g.full_name}</option>)}
-                    </select>
-                    <select
+                    </Select>
+                    <Select
                         aria-label={t('problems.stateFilter')}
-                        className="h-10 px-3 rounded-xl bg-card border max-sm:text-base"
+                        className="sm:w-48"
                         value={filters.lacks ?? ''}
                         onChange={(e) => setFilters({ lacks: e.target.value })}
                     >
@@ -144,7 +145,7 @@ export default function AdminProblemPage() {
                         {(['statement', 'languages', 'tests'] as const).map(what => <option key={what} value={what}>{t(`problemSteps.states.lacks_${what}`)}</option>)}
                         <option value="sample">{t('problems.stateSample')}</option>
                         <option value={OWN_LIMITS}>{t('problems.stateOwnLimits')}</option>
-                    </select>
+                    </Select>
                     <input
                         type="text"
                         aria-label={t('problems.creatorFilter')}
@@ -153,15 +154,15 @@ export default function AdminProblemPage() {
                         value={filters.creator ?? ''}
                         onChange={(e) => setFilters({ creator: e.target.value })}
                     />
-                    <select
+                    <Select
                         aria-label={t('problems.yearFilter')}
-                        className="h-10 px-3 rounded-xl bg-card border max-sm:text-base"
+                        className="sm:w-48"
                         value={filters.year ?? ''}
                         onChange={(e) => setFilters({ year: e.target.value })}
                     >
                         <option value="">{t('problems.yearAll')}</option>
                         {yearOptions(new Date().getFullYear()).map(y => <option key={y} value={y}>{y}</option>)}
-                    </select>
+                    </Select>
                     <Link
                         href="/admin/problems/create"
                         className="px-4 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors flex items-center gap-2 font-medium"

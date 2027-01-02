@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import type { ScoreboardVisibility } from '@/types';
 import type { ContestFormData } from '../ContestForm';
 import { optionalInt } from './optionalInt';
+import { Select } from '@/components/ui/Select';
 
 interface ScoreboardSectionProps {
     register: UseFormRegister<ContestFormData>;
@@ -28,15 +29,14 @@ export function ScoreboardSection({ register }: ScoreboardSectionProps) {
                     <label htmlFor="contest-scoreboard-visibility" className="text-sm font-medium text-muted-foreground block mb-2">
                         {t('contestForm.scoreboardVisibilityLabel')}
                     </label>
-                    <select
+                    <Select
                         id="contest-scoreboard-visibility"
-                        className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                         {...register('scoreboard_visibility')}
                     >
                         {VISIBILITIES.map(code => (
                             <option key={code} value={code}>{labels[code]}</option>
                         ))}
-                    </select>
+                    </Select>
                 </div>
 
                 <div>

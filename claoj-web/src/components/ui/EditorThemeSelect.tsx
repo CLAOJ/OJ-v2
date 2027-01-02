@@ -6,6 +6,7 @@ import { useEditorTheme } from '@/hooks/useEditorTheme';
 import { ACE_THEMES } from '@/lib/profileChoices';
 import { EDITOR_PALETTES } from '@/lib/editorThemes';
 import { cn } from '@/lib/utils';
+import { Select } from '@/components/ui/Select';
 
 const LIGHT = ACE_THEMES.filter(([key]) => EDITOR_PALETTES[key] && !EDITOR_PALETTES[key].dark);
 const DARK = ACE_THEMES.filter(([key]) => EDITOR_PALETTES[key]?.dark);
@@ -23,10 +24,10 @@ export default function EditorThemeSelect({ className }: { className?: string })
         <label className={cn('flex items-center gap-1.5', className)} title={t('editorTheme')}>
             <Palette size={14} aria-hidden />
             <span className="sr-only">{t('editorTheme')}</span>
-            <select
+            <Select
                 value={theme}
                 onChange={(e) => setTheme(e.target.value)}
-                className="h-7 max-w-40 cursor-pointer rounded-md border bg-card px-1.5 text-xs font-medium text-foreground hover:border-primary/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="h-7 sm:h-7 w-40 rounded-md pl-2 text-xs sm:text-xs font-medium hover:border-primary/40"
             >
                 <option value="auto">{t('editorThemeAuto')}</option>
                 <optgroup label={t('editorThemesLight')}>
@@ -35,7 +36,7 @@ export default function EditorThemeSelect({ className }: { className?: string })
                 <optgroup label={t('editorThemesDark')}>
                     {DARK.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
                 </optgroup>
-            </select>
+            </Select>
         </label>
     );
 }
