@@ -7,20 +7,24 @@ import { toast } from 'sonner';
 import { Check, CircleAlert, Loader2 } from 'lucide-react';
 import { REMARK_PART, problemCheckApi, type CheckRemark, type ProblemCheck } from '@/lib/problemCheck';
 import { seconds } from '@/lib/problemSolutions';
+import { problemChanged } from '@/hooks/useProblemSolutions';
 import type { Part } from '@/lib/problemSteps';
 import { Select } from '@/components/ui/Select';
+import { RejudgeButton } from './RejudgeButton';
 
 const linkClass = 'min-h-10 font-medium text-primary underline underline-offset-4 disabled:opacity-50 sm:min-h-8';
 /** So many of one kind are listed; the rest is counted. */
 const SHOWN = 3;
 
 /** What the check found besides what must be fixed, each with the way to fix it, and what it found in order. */
-export function Remarks({ code, check, examples, ownLimits, onPart, onTimeLimit }: {
+export function Remarks({ code, check, examples, ownLimits, canRun, onPart, onTimeLimit }: {
     code: string;
     check: ProblemCheck;
     examples: { input: string; output: string }[] | null;
     /** Whether the limits of single languages are open to this person. */
     ownLimits: boolean;
+    /** Without tests nothing can be judged. */
+    canRun: boolean;
     onPart: (part: Part) => void;
     /** Fills in a time limit, of a language or of the problem, without saving it. */
     onTimeLimit: (seconds: number, language?: number) => void;
@@ -31,6 +35,8 @@ export function Remarks({ code, check, examples, ownLimits, onPart, onTimeLimit 
 
     const same = check.remarks.filter(r => r.code === 'same_input');
     const remarks = check.remarks.filter(r => r.code !== 'same_input' || same.indexOf(r) < SHOWN);
+    // One press judges all codes, so it stands once.
+    const firstOld = remarks.findIndex(r => (r.code === 'sample' || r.code === 'check_code') && (r.state === 'outdated' || r.state === 'new'));
     const names = (list: (string | number)[]) =>
         list.length > 6 ? t('andMore', { list: list.slice(0, 5).join(', '), count: list.length - 5 }) : list.join(', ');
 
@@ -63,6 +69,7 @@ export function Remarks({ code, check, examples, ownLimits, onPart, onTimeLimit 
                         {remarks.map((r, i) => (
                             <li key={i} className="flex flex-wrap items-center gap-x-4 py-1">
                                 <span className="min-w-0 flex-1 basis-60 py-1.5 [overflow-wrap:anywhere]">{words(r)}</span>
+                                {(r.code === 'sample' || r.code === 'check_code') && (r.state === 'outdated' || r.state === 'new') && canRun && i === firstOld && <RejudgeButton code={code} />}
                                 {r.code === 'time_limit' && r.propose && (ownLimits || !r.language) ? (
                                     <button type="button" className={linkClass} onClick={() => onTimeLimit(r.propose!, r.language)}>{t('setLimit', { seconds: r.propose })}</button>
                                 ) : r.code === 'examples' && examples ? (
@@ -97,7 +104,8 @@ function AddExamples({ code, examples }: { code: string; examples: { input: stri
         onSuccess: ({ added, judge_synced }) => {
             if (judge_synced) toast.success(t('added', { count: added }));
             else toast.error(t('addedNotSynced'));
-            for (const key of ['problem-data', 'problem-check', 'admin-problem-detail']) queryClient.invalidateQueries({ queryKey: [key, code] });
+            queryClient.invalidateQueries({ queryKey: ['problem-data', code] });
+            problemChanged(queryClient, code);
         },
         onError: error => {
             const data = (error as { response?: { data?: { code?: string; subtasks?: number } } }).response?.data;

@@ -9,6 +9,7 @@ import { adminProblemApi } from '@/lib/adminApi';
 import { examplesOf, problemCheckApi } from '@/lib/problemCheck';
 import { PART_OF, type Part } from '@/lib/problemSteps';
 import { problemRefusal } from '@/lib/problemRefusal';
+import { useProblemSolutions } from '@/hooks/useProblemSolutions';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
 import type { AdminProblemDetail } from '@/types';
 import { PartHead } from './Fold';
@@ -28,10 +29,11 @@ export function PublishPart({ problem, dirty, onPart, onSave, onTimeLimit }: {
     const confirm = useConfirm();
     const queryClient = useQueryClient();
 
-    const { code, points, time_limit, sample, is_public } = problem;
+    const { code, points, time_limit, sample, is_public, failed_checks } = problem;
+    useProblemSolutions(problem);
     const examples = useMemo(() => examplesOf(problem), [problem]);
     const { data: check, isPending, isError, refetch } = useQuery({
-        queryKey: ['problem-check', code, { examples, points, time_limit, sample, is_public, lacks: problem.missing }],
+        queryKey: ['problem-check', code, { examples, points, time_limit, sample, failed_checks, is_public, lacks: problem.missing }],
         queryFn: () => problemCheckApi.check(code, examples),
         gcTime: 0, // tests and codes change in the other parts
     });
@@ -53,7 +55,9 @@ export function PublishPart({ problem, dirty, onPart, onSave, onTimeLimit }: {
     });
     const decide = async () => {
         if (problem.is_public && !(await confirm(t(problem.can_publish ? 'hideConfirm' : 'hideConfirmFinal')))) return;
-        if (!problem.is_public && sample && sample !== 'ok' && !(await confirm(t('publishUnproven', { why: t(`next.sample_${sample}`) })))) return;
+        const why = sample && sample !== 'ok' ? t(`next.sample_${sample}`)
+            : failed_checks?.length ? t('next.checks', { names: failed_checks.join(', '), count: failed_checks.length }) : '';
+        if (!problem.is_public && why && !(await confirm(t('publishUnproven', { why })))) return;
         publish.mutate(!problem.is_public);
     };
 
@@ -74,7 +78,7 @@ export function PublishPart({ problem, dirty, onPart, onSave, onTimeLimit }: {
                     </ul>
                 </section>
             )}
-            {check && (check.remarks.length > 0 || check.checked.length > 0) && <Remarks code={code} check={check} examples={examples} ownLimits={!problem.draft_only && !problem.organization_only} onPart={onPart} onTimeLimit={onTimeLimit} />}
+            {check && (check.remarks.length > 0 || check.checked.length > 0) && <Remarks code={code} check={check} examples={examples} canRun={!missing.includes('tests')} ownLimits={!problem.draft_only && !problem.organization_only} onPart={onPart} onTimeLimit={onTimeLimit} />}
             {isPending && <p role="status" className="flex items-center gap-2 px-1 text-sm text-muted-foreground"><Loader2 size={16} aria-hidden className="animate-spin" />{t('checking')}</p>}
             {isError && (
                 <p role="alert" className="flex flex-wrap items-center gap-x-4 px-1 text-sm">

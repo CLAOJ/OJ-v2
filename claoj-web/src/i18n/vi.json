@@ -5358,9 +5358,10 @@
         "sample_none": "Bài chưa có code mẫu, nên chưa chắc test và giới hạn đã đúng.",
         "sample_new": "Code mẫu chưa được chấm.",
         "sample_running": "Code mẫu đang được chấm.",
-        "sample_outdated": "Test, giới hạn hoặc code đã đổi sau lần chấm code mẫu gần nhất.",
+        "sample_outdated": "Test, trình chấm, giới hạn hoặc code đã đổi sau lần chấm code mẫu gần nhất.",
         "sample_failed": "Code mẫu không đạt. Kiểm tra lại code, test hoặc giới hạn.",
-        "sample_language": "Ngôn ngữ của code mẫu không còn được phép trong bài này."
+        "sample_language": "Ngôn ngữ của code mẫu không còn được phép trong bài này.",
+        "checks": "Code kiểm chứng \"{names}\" không ra kết quả mong đợi. Có thể test chưa phân biệt được lời giải đúng và sai."
       },
       "nextDo": {
         "statement": "Viết đề",
@@ -5522,7 +5523,8 @@
         "solution_exists": "Người khác vừa thêm code mẫu nên bản của bạn chưa được lưu.",
         "solutions_full": "Bài đã có đủ 5 code kiểm chứng.",
         "solution_missing": "Code này đã bị xóa.",
-        "no_tests": "Bài không còn test nào để chấm. Code đã được lưu."
+        "no_tests": "Bài không còn test nào để chấm. Code đã được lưu.",
+        "tests_not_synced": "Chưa chấm được vì máy chấm chưa nhận được test mới nhất. Mở phần Test để xem lý do."
       },
       "closeUnsaved": "Code này chưa được lưu. Đóng và bỏ code?"
     },

@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { Loader2, Save, Trash2 } from 'lucide-react';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
+import { problemChanged } from '@/hooks/useProblemSolutions';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { adminProblemDataApi } from '@/lib/adminApi';
 import { apiErrorMessage } from '@/lib/apiError';
@@ -94,7 +95,8 @@ function GradingForm({ code, data, organizationOnly, onSaved }: ConfigTabProps &
     const missing = needed.filter(key => !files[key] && !data?.[key]);
     /** The state of the problem too: a new checker makes the results of its codes old. */
     const refresh = () => {
-        for (const key of ['problem-data', 'admin-problem-detail']) queryClient.invalidateQueries({ queryKey: [key, code] });
+        queryClient.invalidateQueries({ queryKey: ['problem-data', code] });
+        problemChanged(queryClient, code);
     };
 
     /** A program in another language than the chosen one changes the language. */

@@ -34,13 +34,13 @@ First, because the other parts use it. **Independent test**: quickstart 5.
 
 **Independent test**: quickstart 6 to 8.
 
-- [ ] T012 [US4] `claoj/problemdata/state.go`: fingerprint by the content of zips and programs, kept in memory by path, time and size; the old one stays for comparing. In `claoj/service/solution/solution.go` new fingerprints with `2:` in 64 characters, old ones compared in the old way. Tests: a change undone counts again, an old result stays valid, a program of the same size and another content does not (FR-017, R7)
-- [ ] T013 [US4] A sync error makes a result outdated, in `solution.go`; running hands the tests over first, or 409 `tests_not_synced`, in `claoj/api/v2/admin/problem_solution.go` (FR-017, SC-008, R7)
-- [ ] T014 [US4] `failed_checks` in `claoj/api/v2/admin_problem.go` from `solution.go`, without reading the sources (FR-021, R8)
-- [ ] T015 [US4] Every change of the tests and of the checker or interactor refreshes the state of the problem at once: `ConfigTab.tsx`, `TestsPart.tsx`, `Remarks.tsx` (FR-018)
-- [ ] T016 [US4] `RejudgeButton.tsx` in `claoj-web/src/components/admin/problem-steps/`, used by `NextStep` in `PartBar.tsx` and by `Remarks.tsx`: starts all codes, follows the run, says when it cannot start; the words name tests, limits or code; not offered without tests or without a sample code (FR-018 to FR-020, SC-007)
-- [ ] T017 [US4] The warning about check codes in `NextStep`, and publishing asks with it in `PublishPart.tsx` (FR-020, FR-021)
-- [ ] T018 [US4] Every kind of change of the tests on the local stack, with the state in bar, strip, publish check and list of problems after each; the list with 1000 problems measured before and after, cold and warm (FR-017, SC-008)
+- [X] T012 [US4] `claoj/problemdata/state.go`: fingerprint by the content of zips and programs, kept in memory by path, time and size; the old one stays for comparing. In `claoj/service/solution/solution.go` new fingerprints with `2:` in 64 characters, old ones compared in the old way. Tests: a change undone counts again, an old result stays valid, a program of the same size and another content does not (FR-017, R7)
+- [X] T013 [US4] A sync error makes a result outdated, in `solution.go`; running hands the tests over first, or 409 `tests_not_synced`, in `claoj/api/v2/admin/problem_solution.go` (FR-017, SC-008, R7)
+- [X] T014 [US4] `failed_checks` in `claoj/api/v2/admin_problem.go` from `solution.go`, without reading the sources (FR-021, R8)
+- [X] T015 [US4] Every change of the tests and of the checker or interactor refreshes the state of the problem at once: `ConfigTab.tsx`, `TestsPart.tsx`, `Remarks.tsx` (FR-018)
+- [X] T016 [US4] `RejudgeButton.tsx` in `claoj-web/src/components/admin/problem-steps/`, used by `NextStep` in `PartBar.tsx` and by `Remarks.tsx`: starts all codes, follows the run, says when it cannot start; the words name tests, limits or code; not offered without tests or without a sample code (FR-018 to FR-020, SC-007)
+- [X] T017 [US4] The warning about check codes in `NextStep`, and publishing asks with it in `PublishPart.tsx` (FR-020, FR-021)
+- [X] T018 [US4] Every kind of change of the tests on the local stack, with the state in bar, strip, publish check and list of problems after each; the list with 1000 problems measured before and after, cold and warm (FR-017, SC-008)
 
 ## Phase 5: User Story 5 - The statement as a PDF in one go (P1)
 

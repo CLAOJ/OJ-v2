@@ -1,13 +1,16 @@
 package problemdata
 
 import (
+	"archive/zip"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -123,8 +126,81 @@ func lists(raw []byte) bool {
 }
 
 // Fingerprint changes whenever something in the judges' folder of problem code does:
-// init.yml, the archive, loose tests, a checker. "" when there is no folder to look at.
-func Fingerprint(code string) string {
+// init.yml, the archive, loose tests, a checker. It goes by what init.yml, zips and
+// programs hold, so a change that is undone brings the old one back. "" when there is
+// no folder to look at.
+func Fingerprint(code string) string { return fingerprint(code, contentOf) }
+
+// OldFingerprint is how Fingerprint was before 2027: only init.yml by what it holds.
+// Results from then are compared with it.
+func OldFingerprint(code string) string {
+	return fingerprint(code, func(path string, _ fs.FileInfo) (string, error) {
+		if filepath.Base(path) != "init.yml" {
+			return "", nil
+		}
+		raw, err := os.ReadFile(path)
+		return fmt.Sprintf("%x", sha256.Sum256(raw)), err
+	})
+}
+
+// contentsKnown holds a contentSeen for each file that contentOf has read.
+var contentsKnown sync.Map
+
+type contentSeen struct {
+	at   time.Time
+	size int64
+	sum  string
+}
+
+// contentOf is a sum over what a file holds, kept until the file changes. "" for one
+// that counts by its time: a loose test can be large.
+func contentOf(path string, info fs.FileInfo) (string, error) {
+	var read func(h io.Writer) error
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".zip":
+		read = func(h io.Writer) error {
+			archive, err := zip.OpenReader(path)
+			if err != nil {
+				return err
+			}
+			defer archive.Close()
+			for _, f := range archive.File { // the sums are in the directory of the zip
+				fmt.Fprintf(h, "%q %d %x\n", f.Name, f.UncompressedSize64, f.CRC32)
+			}
+			return nil
+		}
+	case ".yml", ".cpp", ".cc", ".c", ".h", ".hpp", ".pas", ".java", ".py":
+		read = func(h io.Writer) error {
+			f, err := os.Open(path)
+			if err != nil {
+				return err
+			}
+			defer f.Close()
+			_, err = io.Copy(h, f)
+			return err
+		}
+	default:
+		return "", nil
+	}
+	now := contentSeen{at: info.ModTime(), size: info.Size()}
+	if v, ok := contentsKnown.Load(path); ok {
+		if seen := v.(contentSeen); seen.at.Equal(now.at) && seen.size == now.size {
+			return seen.sum, nil
+		}
+	}
+	h := sha256.New()
+	if err := read(h); errors.Is(err, zip.ErrFormat) {
+		return "", nil // no zip inside: by its time
+	} else if err != nil {
+		return "", err
+	}
+	now.sum = hex.EncodeToString(h.Sum(nil))
+	contentsKnown.Store(path, now)
+	return now.sum, nil
+}
+
+// fingerprint goes by what content says of a file, and by its time where that is "".
+func fingerprint(code string, content func(path string, info fs.FileInfo) (string, error)) string {
 	dir, err := problemDir(code)
 	if err != nil || config.C.App.ProblemDataRoot == "" {
 		return ""
@@ -141,13 +217,18 @@ func Fingerprint(code string) string {
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(h, "%q %d ", path[len(dir):], info.Size())
-		if d.Name() != "init.yml" {
-			fmt.Fprintln(h, info.ModTime().UnixNano())
+		sum, err := content(path, info)
+		if errors.Is(err, os.ErrNotExist) {
 			return nil
 		}
-		raw, err := os.ReadFile(path)
-		fmt.Fprintf(h, "%x\n", sha256.Sum256(raw))
+		if sum == "" {
+			sum = strconv.FormatInt(info.ModTime().UnixNano(), 10)
+		}
+		size := info.Size()
+		if filepath.Ext(path) == ".zip" && len(sum) == 64 {
+			size = 0 // times inside a zip can change how it packs
+		}
+		fmt.Fprintf(h, "%q %d %s\n", path[len(dir):], size, sum)
 		return err
 	})
 	if err != nil {

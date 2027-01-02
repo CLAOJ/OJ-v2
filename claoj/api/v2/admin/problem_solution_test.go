@@ -14,6 +14,7 @@ import (
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/jobs"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/problemdata"
 	"github.com/alicebob/miniredis/v2"
 	"github.com/gin-gonic/gin"
 	"github.com/hibiken/asynq"
@@ -132,6 +133,15 @@ func TestSolutionRunIsRefused(t *testing.T) {
 	require.Equal(t, http.StatusConflict, status)
 	require.Equal(t, "no_tests", code)
 	require.NoError(t, os.Rename(init+".away", init))
+
+	// Tests that the judges did not get are handed over first, or nothing is judged.
+	require.NoError(t, problemdata.SetSyncError("sum", "the disk is full"))
+	require.NoError(t, os.WriteFile(init, []byte("a: [\n"), 0o644)) // cannot be written anew
+	require.NoError(t, db.DB.Create(&models.ProblemTestCase{DatasetID: 1, Order: 1, Type: "C", InputFile: "1.in", OutputFile: "1.out"}).Error)
+	status, code, _ = send("POST", "sum/solutions/run", `{}`)
+	require.Equal(t, http.StatusConflict, status)
+	require.Equal(t, "tests_not_synced", code)
+	require.NotEmpty(t, problemdata.SyncError("sum"))
 
 	require.NoError(t, db.DB.Create(&models.UserRestriction{UserID: 7, Kind: "submit", Reason: "r", StartsAt: time.Now().Add(-time.Hour)}).Error)
 	status, _, _ = send("POST", "sum/solutions/run", `{}`)

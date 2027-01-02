@@ -11,6 +11,7 @@ import (
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/jobs"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/problemdata"
 	"github.com/CLAOJ/claoj/restriction"
 	"github.com/CLAOJ/claoj/service/problem"
 	"github.com/CLAOJ/claoj/service/solution"
@@ -172,6 +173,13 @@ func AdminProblemSolutionRun(c *gin.Context) {
 		}
 		if row != nil {
 			auth.RestrictedJSON(c, row)
+			return
+		}
+	}
+	// The tests that are saved are judged, not those that the judges still have.
+	if problemdata.SyncError(p.Code) != "" {
+		if reason, failed := judgeSync(p)["judge_sync_error"]; failed {
+			c.JSON(http.StatusConflict, gin.H{"error": reason, "code": "tests_not_synced"})
 			return
 		}
 	}

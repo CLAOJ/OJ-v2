@@ -5,10 +5,10 @@ import { useMutation } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { AlertTriangle, FileUp, Loader2, Play, Save } from 'lucide-react';
-import { apiErrorMessage } from '@/lib/apiError';
 import CodeEditor from '@/components/ui/CodeEditor';
 import { Select } from '@/components/ui/Select';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
+import { useSolutionRefusal } from '@/hooks/useProblemSolutions';
 import { problemSolutionsApi, type Expected, type ProblemSolution, type ProblemSolutions } from '@/lib/problemSolutions';
 import { preferredLanguage } from '@/lib/codeDraft';
 import { inputClass } from './Fold';
@@ -40,7 +40,7 @@ export function SolutionForm({ code, main, solution, languages, canRun, onChange
     children?: ReactNode;
 }) {
     const t = useTranslations('Admin.problemSample');
-    const tRestriction = useTranslations('Restriction');
+    const refusal = useSolutionRefusal();
     const id = useId();
     const fileRef = useRef<HTMLInputElement>(null);
     const goRef = useRef<HTMLButtonElement>(null);
@@ -62,8 +62,7 @@ export function SolutionForm({ code, main, solution, languages, canRun, onChange
     }
 
     const failed = (error: unknown) => {
-        const reason = (error as { response?: { data?: { code?: string } } }).response?.data?.code;
-        toast.error(reason && t.has(`refusals.${reason}`) ? t(`refusals.${reason}`) : apiErrorMessage(error, t('tryAgain'), tRestriction));
+        toast.error(refusal(error));
     };
     const save = useMutation({
         mutationFn: async ({ run, over }: { run: boolean; over?: ProblemSolution }) => {

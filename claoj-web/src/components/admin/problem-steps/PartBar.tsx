@@ -1,11 +1,13 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { AlertTriangle, Check, Circle, CircleAlert } from 'lucide-react';
+import { AlertTriangle, Check, Circle, CircleAlert, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { PART_OF, partsOf, partState, type Part } from '@/lib/problemSteps';
 import type { AdminProblemDetail } from '@/types';
 import { Select } from '@/components/ui/Select';
+import { useProblemSolutions } from '@/hooks/useProblemSolutions';
+import { RejudgeButton } from './RejudgeButton';
 
 const ICONS = { done: Check, missing: AlertTriangle, look: CircleAlert, plain: Circle };
 const COLOURS = { done: 'text-success', missing: 'text-destructive', look: 'text-warning', plain: 'text-muted-foreground' };
@@ -52,23 +54,29 @@ export function PartBar({ problem, part, onPart }: { problem: AdminProblemDetail
     );
 }
 
-/** One line on what to do next: first what keeps the problem from being solved, else its sample code. */
+/** One line on what to do next: first what keeps the problem from being solved, then its sample code, then its check codes. */
 export function NextStep({ problem, part, onPart }: { problem: AdminProblemDetail; part: Part; onPart: (part: Part) => void }) {
     const t = useTranslations('Admin.problemSteps');
+    useProblemSolutions(problem);
     const lacks = problem.missing?.[0];
     const sample = problem.sample && problem.sample !== 'ok' ? problem.sample : undefined;
-    if (!lacks && !sample) return null;
-    const words = lacks ? `lacks_${lacks}` : `sample_${sample}`;
+    const checks = problem.failed_checks ?? [];
+    if (!lacks && !sample && checks.length === 0) return null;
+    const words = lacks ? t(`next.lacks_${lacks}`) : sample ? t(`next.sample_${sample}`) : t('next.checks', { names: checks.join(', '), count: checks.length });
     const where: Part = lacks ? PART_OF[lacks] : 'sample';
     return (
         <div role="status" className={cn('flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border px-4 py-2.5 text-sm',
             lacks ? 'border-destructive/40 bg-destructive/10' : 'border-warning/40 bg-warning/10')}>
-            <AlertTriangle size={16} aria-hidden className={cn('shrink-0', lacks ? 'text-destructive' : 'text-warning')} />
-            <p className="min-w-0 flex-1 basis-60">{t(`next.${words}`)}{lacks && problem.is_public && ` ${t('next.locked')}`}</p>
+            {!lacks && sample === 'running' ? <Loader2 size={16} aria-hidden className="shrink-0 animate-spin text-warning" />
+                : <AlertTriangle size={16} aria-hidden className={cn('shrink-0', lacks ? 'text-destructive' : 'text-warning')} />}
+            <p className="min-w-0 flex-1 basis-60 [overflow-wrap:anywhere]">{words}{lacks && problem.is_public && ` ${t('next.locked')}`}</p>
             {where !== part && (
-                <button type="button" onClick={() => onPart(where)} className="font-medium text-primary underline underline-offset-4 max-sm:min-h-10">
-                    {t(`nextDo.${where}`)}
-                </button>
+                <>
+                    {!lacks && (sample === 'outdated' || sample === 'new') && <RejudgeButton code={problem.code} />}
+                    <button type="button" onClick={() => onPart(where)} className="font-medium text-primary underline underline-offset-4 max-sm:min-h-10">
+                        {t(`nextDo.${where}`)}
+                    </button>
+                </>
             )}
         </div>
     );

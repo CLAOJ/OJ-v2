@@ -107,3 +107,12 @@ it('asks for the subtask only when every test is in one', async () => {
     expect(add).toHaveBeenLastCalledWith('a', [{ input: '1 2', output: '3' }], 2);
     expect(problemCheckApi.check).toHaveBeenCalledTimes(2);
 });
+
+it('asks too when a check code passes that should fail, and lets old codes be judged', async () => {
+    await show({ remarks: [{ code: 'check_code', name: 'slow', state: 'outdated' }] }, { failed_checks: ['greedy'] });
+    expect(screen.getByRole('button', { name: /runAgain/ })).toBeInTheDocument();
+    mockConfirm.mockResolvedValueOnce(false);
+    await press(/problemSteps.publish$/);
+    expect(mockConfirm).toHaveBeenCalledWith(expect.stringContaining('greedy'));
+    expect(adminProblemApi.update).not.toHaveBeenCalled();
+});

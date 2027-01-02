@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
 import { adminProblemDataApi, adminErrorMessage } from '@/lib/adminApi';
+import { problemChanged } from '@/hooks/useProblemSolutions';
 import { FolderOpen, FileText, Trash2, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -29,6 +30,7 @@ export function FilesTab({ code }: FilesTabProps) {
             adminProblemDataApi.deleteFile(code, path),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['problem-data-files', code] });
+            problemChanged(queryClient, code);
         },
         onError: (error) => toast.error(adminErrorMessage(error, t('problemData.fileDeleteFailed'))),
     });

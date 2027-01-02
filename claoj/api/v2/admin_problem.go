@@ -116,7 +116,12 @@ func AdminProblemDetail(c *gin.Context) {
 		return
 	}
 
-	sample, err := sampleState(models.Problem{ID: profile.ID, Code: profile.Code, TimeLimit: profile.TimeLimit, MemoryLimit: profile.MemoryLimit})
+	judged := models.Problem{ID: profile.ID, Code: profile.Code, TimeLimit: profile.TimeLimit, MemoryLimit: profile.MemoryLimit}
+	sample, err := sampleState(judged)
+	failed := []string{}
+	if err == nil && sample == solution.StateOK {
+		failed, err = solution.FailedChecks(judged)
+	}
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return
@@ -131,11 +136,13 @@ func AdminProblemDetail(c *gin.Context) {
 		LanguageLimits []problem.LanguageLimit `json:"language_limits"`
 		// How its sample code stands; "" for a problem that needs none.
 		Sample string `json:"sample"`
+		// Names of check codes that did not do what is expected; empty unless sample is "ok".
+		FailedChecks []string `json:"failed_checks"`
 		// The caller only fills in the draft of an own suggestion: see AdminProblemUpdate.
 		DraftOnly bool `json:"draft_only,omitempty"`
 		// The caller edits it for its organization.
 		OrganizationOnly bool `json:"organization_only,omitempty"`
-	}{profile, profile.Missing(), mayPublish(c, profile.IsOrganizationPrivate), mayHide(c), limits, sample, auth.DraftSuggesterOnly(c), auth.OrganizationOnly(c)})
+	}{profile, profile.Missing(), mayPublish(c, profile.IsOrganizationPrivate), mayHide(c), limits, sample, failed, auth.DraftSuggesterOnly(c), auth.OrganizationOnly(c)})
 }
 
 // sampleState is the state of the sample code of p, which only its editors may know.

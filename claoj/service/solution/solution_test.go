@@ -1,6 +1,8 @@
 package solution
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -8,6 +10,7 @@ import (
 	"github.com/CLAOJ/claoj/config"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/problemdata"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/driver/sqlite"
@@ -239,4 +242,61 @@ func TestForJudgeUsesOwnLimits(t *testing.T) {
 	var run models.ProblemSolutionRun
 	require.NoError(t, db.DB.First(&run).Error)
 	assert.WithinDuration(t, time.Now(), run.CreatedAt, time.Minute)
+}
+
+// A release does not make the results from before it old, and a failed hand-over does.
+func TestWhenARunCounts(t *testing.T) {
+	p := setup(t)
+	t.Chdir(t.TempDir()) // the reason of a failed hand-over lies under it
+	s, err := Create(p.ID, sample(cpp, "int main(){}"), 31)
+	require.NoError(t, err)
+	dir := filepath.Join(config.C.App.ProblemDataRoot, p.Code)
+	require.NoError(t, os.MkdirAll(dir, 0o755))
+	write := func(source string) {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "chk.cpp"), []byte(source), 0o644))
+	}
+	write("return 0;")
+	started, _, err := Start(p, []uint{s.ID})
+	require.NoError(t, err)
+	finish(t, started[0], "AC")
+	var run models.ProblemSolutionRun
+	require.NoError(t, db.DB.First(&run).Error)
+	assert.Len(t, run.Fingerprint, 64)
+	assert.Equal(t, fingerprint2, run.Fingerprint[:2])
+	assert.Equal(t, StateOK, sampleState(t, p))
+
+	now, err := look(db.DB, []models.Problem{p})
+	require.NoError(t, err)
+	old := now.sum(&p, cpp, "", problemdata.OldFingerprint)
+	require.NoError(t, db.DB.Model(&run).Update("fingerprint", old).Error)
+	assert.Equal(t, StateOK, sampleState(t, p))
+	write("return 10;")
+	assert.Equal(t, StateOutdated, sampleState(t, p))
+	require.NoError(t, db.DB.Model(&run).Update("fingerprint", "").Error)
+	assert.Equal(t, StateOutdated, sampleState(t, p))
+
+	started, _, err = Start(p, []uint{s.ID})
+	require.NoError(t, err)
+	finish(t, started[0], "AC")
+	require.NoError(t, problemdata.SetSyncError(p.Code, "the disk is full"))
+	assert.Equal(t, StateOutdated, sampleState(t, p), "the judges have other tests")
+	require.NoError(t, problemdata.SetSyncError(p.Code, ""))
+	assert.Equal(t, StateOK, sampleState(t, p))
+}
+
+func TestFailedChecks(t *testing.T) {
+	p := setup(t)
+	failed, err := FailedChecks(p)
+	require.NoError(t, err)
+	assert.Empty(t, failed)
+	for name, result := range map[string]string{"slow": "AC", "wrong": "WA"} {
+		s, err := Create(p.ID, Input{Name: name, LanguageID: cpp, Source: "x", Expected: models.ExpectWrong}, 31)
+		require.NoError(t, err)
+		started, _, err := Start(p, []uint{s.ID})
+		require.NoError(t, err)
+		finish(t, started[0], result)
+	}
+	failed, err = FailedChecks(p)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"slow"}, failed)
 }

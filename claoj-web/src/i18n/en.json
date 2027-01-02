@@ -5358,9 +5358,10 @@
         "sample_none": "There is no sample code, so the tests and limits are unproven.",
         "sample_new": "The sample code has not been judged.",
         "sample_running": "The sample code is being judged.",
-        "sample_outdated": "The tests, the limits or the code changed after the sample code was last judged.",
+        "sample_outdated": "The tests, the checker, the limits or the code changed after the sample code was last judged.",
         "sample_failed": "The sample code is not accepted. Check the code, the tests or the limits.",
-        "sample_language": "The language of the sample code is no longer allowed in this problem."
+        "sample_language": "The language of the sample code is no longer allowed in this problem.",
+        "checks": "{count, plural, one {The check code \"{names}\" did not do what is expected.} other {The check codes \"{names}\" did not do what is expected.}} The tests may not tell right from wrong."
       },
       "nextDo": {
         "statement": "Write the statement",
@@ -5522,7 +5523,8 @@
         "solution_exists": "Somebody else has just added a sample code, so yours was not saved.",
         "solutions_full": "The problem has its 5 check codes.",
         "solution_missing": "This code was deleted.",
-        "no_tests": "The problem has no test left to run it on. The code is saved."
+        "no_tests": "The problem has no test left to run it on. The code is saved.",
+        "tests_not_synced": "It cannot be judged, as the judges did not get the newest tests. Open the part Tests to see why."
       },
       "closeUnsaved": "This code is not saved. Close and lose it?"
     },
