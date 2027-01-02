@@ -205,6 +205,8 @@ describe('SuggestForm', () => {
 describe('AcceptForm', () => {
     it('proposes codes that differ', () => {
         expect(codesOf(['Chia kẹo', 'Chia kẹo', '???'])).toEqual(['chia_keo', 'chia_keo_2', 'problem']);
+        const long = codesOf(['x'.repeat(40), 'x'.repeat(40)]);
+        expect(long).toEqual(['x'.repeat(28), `${'x'.repeat(25)}_2`]);
     });
     it('sends the confirmed code and shows a refusal beside it', async () => {
         mockUser = { username: 'setter', permissions: [] };
@@ -218,7 +220,7 @@ describe('AcceptForm', () => {
         expect(code).toHaveAttribute('aria-invalid', 'true');
         fireEvent.change(code, { target: { value: 'keo' } });
         await act(async () => { fireEvent.click(accept); });
-        expect(post).toHaveBeenLastCalledWith('/admin/suggestion/9/accept', expect.objectContaining({ version: 2, code: 'keo', points: 1 }));
+        expect(post).toHaveBeenLastCalledWith('/admin/suggestion/9/accept', expect.objectContaining({ version: 2, code: 'keo', points: 2 }));
         expect(onDone).toHaveBeenCalled();
     });
 });

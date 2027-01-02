@@ -13,6 +13,7 @@ import { useListParams } from '@/hooks/useListParams';
 import { useDebounce } from '@/hooks/useDebounce';
 import { PaginationBar } from '@/components/ui/PaginationBar';
 import { SortableHeader } from '@/components/ui/SortableHeader';
+import { PART_OF } from '@/lib/problemSteps';
 import { formatShortDate } from '@/lib/date';
 import { toggleSort, yearOptions, type ProblemSort, type SortOrder } from '@/lib/listSort';
 import {
@@ -24,25 +25,21 @@ import {
     Database,
     Plus,
     Copy,
-    FileArchive
 } from 'lucide-react';
 import { CloneProblemModal } from '@/components/admin/CloneProblemModal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { formatPts } from '@/lib/utils';
-import { hasPerm } from '@/lib/permissions';
-import { useAuth } from '@/components/providers/AuthProvider';
 
-const FILTER_KEYS = ['search', 'is_public', 'group_id', 'creator', 'year', 'sort', 'order'] as const;
+const FILTER_KEYS = ['search', 'is_public', 'group_id', 'lacks', 'creator', 'year', 'sort', 'order'] as const;
+/** What the list can be searched for besides what a problem lacks. */
+const OWN_LIMITS = 'own_limits';
 const PAGE_SIZE = 50;
 const rowAction = 'inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-sm font-medium text-primary transition-colors hover:bg-primary/10 sm:min-h-8';
 const DEFAULT_SORT: ProblemSort = 'date';
 
 export default function AdminProblemPage() {
     const t = useTranslations('Admin');
-    const { user } = useAuth();
     // The API asks for the same: an import uploads a checker, which needs an edit right.
-    const canImport = hasPerm(user, 'judge.add_problem')
-        && (hasPerm(user, 'judge.edit_own_problem') || hasPerm(user, 'judge.edit_all_problem'));
     const [cloneModalOpen, setCloneModalOpen] = useState(false);
     const [problemToClone, setProblemToClone] = useState<{code: string; name: string} | null>(null);
     const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
@@ -62,13 +59,15 @@ export default function AdminProblemPage() {
     };
 
     const { data, isLoading } = useQuery({
-        queryKey: ['admin-problems', page, search, creator, filters.is_public, filters.group_id, year, sort, order],
+        queryKey: ['admin-problems', page, search, creator, filters.is_public, filters.group_id, filters.lacks, year, sort, order],
         queryFn: async () => (await adminProblemApi.list(page, PAGE_SIZE, {
             search,
             creator,
             year,
             is_public: filters.is_public as 'true' | 'false' | undefined,
             group_id: filters.group_id ? Number(filters.group_id) : undefined,
+            lacks: filters.lacks === OWN_LIMITS ? undefined : filters.lacks,
+            own_limits: filters.lacks === OWN_LIMITS ? 'true' : undefined,
             sort,
             order,
         })).data,
@@ -135,6 +134,17 @@ export default function AdminProblemPage() {
                         <option value="">{t('problems.groupAll')}</option>
                         {groups?.data.map(g => <option key={g.id} value={g.id}>{g.full_name}</option>)}
                     </select>
+                    <select
+                        aria-label={t('problems.stateFilter')}
+                        className="h-10 px-3 rounded-xl bg-card border max-sm:text-base"
+                        value={filters.lacks ?? ''}
+                        onChange={(e) => setFilters({ lacks: e.target.value })}
+                    >
+                        <option value="">{t('problems.stateAll')}</option>
+                        {(['statement', 'languages', 'tests'] as const).map(what => <option key={what} value={what}>{t(`problemSteps.states.lacks_${what}`)}</option>)}
+                        <option value="sample">{t('problems.stateSample')}</option>
+                        <option value={OWN_LIMITS}>{t('problems.stateOwnLimits')}</option>
+                    </select>
                     <input
                         type="text"
                         aria-label={t('problems.creatorFilter')}
@@ -159,15 +169,6 @@ export default function AdminProblemPage() {
                         <Plus size={18} />
                         {t('common.create')}
                     </Link>
-                    {canImport && (
-                        <Link
-                            href="/admin/problems/import"
-                            className="px-4 py-2 rounded-xl bg-card border hover:bg-muted transition-colors flex items-center gap-2 font-medium"
-                        >
-                            <FileArchive size={18} />
-                            {t('problems.importPolygon')}
-                        </Link>
-                    )}
                 </div>
             </div>
 
@@ -252,6 +253,11 @@ export default function AdminProblemPage() {
                                                     ) : (
                                                         <Badge variant="destructive" className="text-xs py-0 px-1.5">{t('problems.privateBadge')}</Badge>
                                                     )}
+                                                    {problem.missing?.map(what => (
+                                                        <Link key={what} href={`/admin/problems/${problem.code}/edit?part=${PART_OF[what]}`} className="rounded border border-warning/50 bg-warning/10 px-1.5 text-xs leading-5 hover:bg-warning/20">
+                                                            {t(`problemSteps.states.lacks_${what}`)}
+                                                        </Link>
+                                                    ))}
                                                 </div>
                                             </td>
                                             <td className="px-4 py-2 font-mono text-xs text-muted-foreground whitespace-nowrap">{problem.code}</td>
@@ -275,7 +281,7 @@ export default function AdminProblemPage() {
                                                     <Link href={`/admin/problems/${problem.code}/edit`} className={rowAction}>
                                                         <Edit size={16} aria-hidden /> {t('common.edit')}
                                                     </Link>
-                                                    <Link href={`/admin/problems/${problem.code}/data`} className={rowAction}>
+                                                    <Link href={`/admin/problems/${problem.code}/edit?part=tests`} className={rowAction}>
                                                         <Database size={16} aria-hidden /> {t('problems.manageDataTitle')}
                                                     </Link>
                                                     <RowMenu

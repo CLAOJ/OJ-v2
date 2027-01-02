@@ -16,7 +16,8 @@ import (
 	"github.com/CLAOJ/claoj/exam"
 	"github.com/CLAOJ/claoj/jobs"
 	"github.com/CLAOJ/claoj/models"
-	"github.com/CLAOJ/claoj/problemdata"
+	problemsvc "github.com/CLAOJ/claoj/service/problem"
+	"github.com/CLAOJ/claoj/service/solution"
 	"github.com/CLAOJ/claoj/restriction"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -27,7 +28,7 @@ import (
 const apiTokenSubmitBlocked = "submissions with an API token are not allowed during a live contest"
 
 // maxSourceBytes is Django's hard per-submission source limit.
-const maxSourceBytes = 65536
+const maxSourceBytes = solution.MaxSource
 
 // maxSubmissionUploadBytes caps the whole multipart body of a file submission.
 // The real limit is the language's file_size_limit (MB) applied to the file
@@ -225,7 +226,7 @@ func Submit(c *gin.Context) {
 	}
 
 	// Without tests every submission would only end as an internal error.
-	if !problem.IsManuallyManaged && !problemdata.HasTests(problem.Code) {
+	if problemsvc.LacksTests(&problem) {
 		c.JSON(http.StatusConflict, gin.H{"error": "this problem has no tests yet, so it cannot be judged", "code": "no_tests"})
 		return
 	}

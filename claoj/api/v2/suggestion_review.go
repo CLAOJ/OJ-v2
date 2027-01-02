@@ -37,7 +37,7 @@ const acceptingFor = 15 * time.Minute
 const (
 	draftTimeLimit   = 1.0        // second
 	draftMemoryLimit = 256 * 1024 // KB
-	draftPoints      = 1.0
+	draftPoints      = 2.0
 )
 
 // reviewKinds are the kinds the viewer decides on.

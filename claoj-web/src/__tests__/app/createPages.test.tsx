@@ -7,7 +7,7 @@ import CreateProblemPage from '@/app/[locale]/admin/problems/create/page';
 import OrganizationProblemCreatePage from '@/app/[locale]/organization/[id]/problem/new/page';
 
 const mockPush = jest.fn();
-jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }), useParams: () => ({ id: '4-lop' }) }));
+jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }), useParams: () => ({ id: '4-lop' }), useSearchParams: () => new URLSearchParams('start=blank') }));
 jest.mock('@/navigation', () => ({ Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a> }));
 jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 jest.mock('@/lib/api', () => ({ __esModule: true, default: { get: jest.fn(), post: jest.fn() }, apiErrorMessage: jest.fn() }));
@@ -33,10 +33,13 @@ const send = async (page: React.ReactElement, data: object = {}) => {
 };
 beforeEach(() => jest.clearAllMocks());
 
-it.each([[false, 'problems.createdNext'], [true, 'problems.createdPublic']])('leads a new problem (public: %s) to its tests', async (is_public, message) => {
-    await send(<CreateProblemPage />, { is_public });
-    expect(mockPush).toHaveBeenCalledWith('/admin/problems/p1/data');
-    expect(toast.success).toHaveBeenCalledWith(message);
+it.each([[['judge.edit_own_problem'], '/admin/problems/p1/edit?part=settings', 'statement'], [[], '/problem/p1', undefined]])('leads a new problem on, with %j', async (perms, address, part) => {
+    mockPerms = perms;
+    await send(<CreateProblemPage />);
+    expect(mockPush).toHaveBeenCalledWith(address);
+    expect(toast.success).toHaveBeenCalledWith('problems.createdNext');
+    // Who cannot come back fills everything in at once.
+    expect(mockProblemForm.mock.lastCall[0].part).toBe(part);
 });
 
 it.each([[false, 'contests.createdNext'], [true, 'contests.createdVisible']])('leads a new contest (visible: %s) to its page', async (is_visible, message) => {
@@ -46,10 +49,10 @@ it.each([[false, 'contests.createdNext'], [true, 'contests.createdVisible']])('l
 });
 
 it.each([
-    [['judge.create_organization_problem', 'judge.edit_own_problem'], '/admin/problems/p1/data'],
+    [['judge.create_organization_problem', 'judge.edit_own_problem'], '/admin/problems/p1/edit?part=settings'],
     [['judge.create_organization_problem'], '/problem/p1'],
     // The organization has the right.
-    [[], '/admin/problems/p1/data'],
+    [[], '/admin/problems/p1/edit?part=settings'],
 ])('leads a problem of an organization on, with %j', async (perms, address) => {
     mockPerms = perms;
     (api.get as jest.Mock).mockResolvedValue({ data: { id: 4, slug: 'lop', name: 'Lớp', user_id: 1, viewer_is_admin: true, viewer_rights: { problems: true, contests: true } } });
@@ -60,10 +63,20 @@ it.each([
     expect(mockProblemForm).toHaveBeenCalledWith(expect.objectContaining({ initialData: expect.objectContaining({ memory_limit: 262144 }) }));
 });
 
-it('says how the code of an organization has to start', async () => {
+it('leaves it to the form to say why a problem was not saved', async () => {
     mockPerms = [];
     (api.get as jest.Mock).mockResolvedValue({ data: { id: 4, slug: 'lop', name: 'Lớp', user_id: 1, viewer_is_admin: true, viewer_rights: { problems: true, contests: true, prefix: 'lop_' } } });
-    (api.post as jest.Mock).mockRejectedValue({ isAxiosError: true, response: { data: { code: 'code_prefix', prefix: 'lop_', error: 'x' } } });
+    const refusal = { response: { data: { code: 'code_prefix', field: 'code', prefix: 'lop_', error: 'x' } } };
+    (api.post as jest.Mock).mockRejectedValue(refusal);
     await send(<OrganizationProblemCreatePage />);
-    expect(toast.error).toHaveBeenCalledWith('codePrefix');
+    await expect(mockProblemForm.mock.lastCall[0].onSubmit({})).rejects.toBe(refusal);
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(mockPush).not.toHaveBeenCalled();
+});
+
+it('leads a problem whose statement is a PDF to the upload of it', async () => {
+    mockPerms = ['judge.edit_own_problem'];
+    await send(<CreateProblemPage />, { pdf_later: true });
+    expect(mockPush).toHaveBeenCalledWith('/admin/problems/p1/edit?part=statement');
+    expect(toast.success).toHaveBeenCalledWith('problems.createdPdf');
 });

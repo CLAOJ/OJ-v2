@@ -43,7 +43,8 @@ Two ownership classes, and the difference matters:
    `organization_deputy`, `organization_setting`, `organization_post_ban`,
    `organization_ignored`, `organization_invitation`, `organization_dissolution`,
    `organization_closed`,
-   `notification_subject`, `notification_event`, `contest_notice`, `contest_score_change`, `site_update`.
+   `notification_subject`, `notification_event`, `contest_notice`, `contest_score_change`, `site_update`,
+   `problem_solution`, `problem_solution_run`, `problem_solution_run_case`.
 
    A few other v2-only tables are **not** in that list and are provisioned only
    by `scripts/v2_runtime_tables.sql`: `notification`, `totp_device`,
@@ -1991,3 +1992,48 @@ ones are deleted after 30 days. AutoMigrated.
 | done_at | DATETIME(3) | Y | | |
 | attempts | BIGINT | N | | given up after 5 |
 | error | VARCHAR(500) | N | | of the last attempt |
+
+#### `problem_solution` — `models.ProblemSolution` · `claoj/models/problem_solution.go`
+
+Codes that the setters of a problem keep to prove its tests: at most one sample
+code and five check codes. Only they see them. AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| problem_id | BIGINT UNSIGNED | N | IDX, → `judge_problem.id` | |
+| is_main | TINYINT(1) | N | | the sample code |
+| name | VARCHAR(60) | N | | of a check code |
+| language_id | BIGINT UNSIGNED | N | → `judge_language.id` | |
+| source | LONGTEXT | N | | at most 65536 bytes |
+| expected | VARCHAR(3) | N | | `AC`, `WA` (any wrong result but too slow) or `TLE` |
+| version | BIGINT | N | | counts the saves |
+| saved_by_id | BIGINT UNSIGNED | N | → `judge_profile.id` | |
+| updated_at | DATETIME(6) | N | | |
+
+#### `problem_solution_run` — `models.ProblemSolutionRun` · `claoj/models/problem_solution.go`
+
+The last judging of such a code. Judges know it as submission 2^40 + id; it is no
+row of `judge_submission`. AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| solution_id | BIGINT UNSIGNED | N | IDX, → `problem_solution.id` | |
+| status | VARCHAR(2) | N | IDX | `QU`, `P`, `G`, then `D`, `CE`, `IE` or `AB` |
+| fingerprint | VARCHAR(64) | N | | of the language, limits and tests it was queued with; empty once the code changed |
+| error | LONGTEXT | N | | of the compiler or judge |
+| created_at, finished_at | DATETIME(6) | N, Y | | |
+
+#### `problem_solution_run_case` — `models.ProblemSolutionRunCase` · `claoj/models/problem_solution.go`
+
+One test of a run. AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| run_id | BIGINT UNSIGNED | N | PK, → `problem_solution_run.id` | |
+| case | BIGINT | N | PK | number of the test |
+| batch | BIGINT | Y | | number of its subtask |
+| status | VARCHAR(3) | N | | as in `judge_submissiontestcase` |
+| time, memory | DOUBLE | N | | seconds, KB |
+| feedback | VARCHAR(50) | N | | |

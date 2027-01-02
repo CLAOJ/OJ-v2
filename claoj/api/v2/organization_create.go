@@ -10,7 +10,6 @@ import (
 	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
-	"github.com/CLAOJ/claoj/service/problem"
 	"github.com/gin-gonic/gin"
 )
 
@@ -70,7 +69,7 @@ var organizationCodeRe = regexp.MustCompile(`^[a-z]*_[A-Za-z0-9_]+$`)
 
 // checkOrganizationCode refuses a new problem code or contest key without the prefix
 // of one of the organizations: the names are shared by the whole site.
-func checkOrganizationCode(c *gin.Context, code string, slugs ...string) bool {
+func checkOrganizationCode(c *gin.Context, field, code string, slugs ...string) bool {
 	for _, slug := range slugs {
 		if strings.HasPrefix(code, organizationPrefix(slug)) && len(code) <= models.MaxPageCode && organizationCodeRe.MatchString(code) {
 			return true
@@ -82,7 +81,7 @@ func checkOrganizationCode(c *gin.Context, code string, slugs ...string) bool {
 	}
 	c.JSON(http.StatusBadRequest, gin.H{
 		"error": fmt.Sprintf("it has to start with %q, followed by letters, digits or _, and be at most %d characters", prefix, models.MaxPageCode),
-		"code":  "code_prefix", "prefix": prefix,
+		"code":  "code_prefix", "prefix": prefix, "field": field,
 	})
 	return false
 }
@@ -106,7 +105,11 @@ func checkOrganizationRename(c *gin.Context, old string, code *string, table, co
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return false
 	}
-	return checkOrganizationCode(c, *code, slugs...)
+	field := "code"
+	if column == "contest_id" {
+		field = "key"
+	}
+	return checkOrganizationCode(c, field, *code, slugs...)
 }
 
 // organizationRights is what the viewer may create in the organization.
@@ -196,7 +199,7 @@ func OrganizationProblemCreate(c *gin.Context) {
 		}
 		input.IsManuallyManaged, input.IsFullMarkup, input.PdfURL, input.SuggesterID = false, false, "", nil
 	}
-	if limited && (!checkOrganizationCode(c, input.Code, org.Slug) || !answerCodeError(c, problem.CheckUnusedCode(input.Code))) {
+	if limited && !checkOrganizationCode(c, "code", input.Code, org.Slug) {
 		return
 	}
 	createProblemFromInput(c, input, &org, profile.ID)
@@ -218,7 +221,7 @@ func OrganizationContestCreate(c *gin.Context) {
 		return
 	}
 	if limited {
-		if !checkOrganizationCode(c, input.Key, org.Slug) {
+		if !checkOrganizationCode(c, "key", input.Key, org.Slug) {
 			return
 		}
 		ids := input.ProblemIDs

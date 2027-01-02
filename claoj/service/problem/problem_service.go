@@ -11,7 +11,6 @@ import (
 	"regexp"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/CLAOJ/claoj/contribution"
 	"github.com/CLAOJ/claoj/db"
@@ -19,6 +18,7 @@ import (
 	"github.com/CLAOJ/claoj/problemdata"
 	"github.com/CLAOJ/claoj/sanitization"
 	"github.com/CLAOJ/claoj/service/relations"
+	"github.com/CLAOJ/claoj/service/solution"
 	"github.com/CLAOJ/claoj/storage"
 	"gorm.io/gorm"
 )
@@ -101,6 +101,7 @@ type CreateProblemRequest struct {
 // Pointer-to-slice fields are full replacement lists (nil = unchanged);
 // the Add*/Remove* slices are the legacy incremental form.
 type UpdateProblemRequest struct {
+	LanguageLimits    []LanguageLimit // only the changed ones
 	ProblemCode       string
 	Code              *string // new code
 	Name              *string
@@ -170,6 +171,10 @@ type ListProblemsRequest struct {
 	Order    string // "asc" | "desc"; empty = desc
 	Creator  string // author username (exact match)
 	Year     int    // problem.date calendar year; 0 = any
+	// Lacks is something of Missing, or LacksSample: only problems without it.
+	Lacks string
+	// OwnLimits: only problems where a language has limits of its own.
+	OwnLimits bool
 	// Scope narrows the rows (admin: only problems the caller may edit).
 	Scope func(*gorm.DB) *gorm.DB
 }
@@ -177,6 +182,7 @@ type ListProblemsRequest struct {
 // ListProblemsResponse holds the response for listing problems.
 type ListProblemsResponse struct {
 	Problems []ProblemProfile
+	Missing  map[uint][]string // what each of them still needs
 	Total    int64
 	Page     int
 	PageSize int
@@ -249,7 +255,17 @@ func (s *ProblemService) ListProblems(req ListProblemsRequest) (*ListProblemsRes
 			start := time.Date(req.Year, 1, 1, 0, 0, 0, 0, time.UTC)
 			q = q.Where("judge_problem.date >= ? AND judge_problem.date < ?", start, start.AddDate(1, 0, 0))
 		}
+		if req.OwnLimits {
+			q = q.Where("EXISTS (SELECT 1 FROM judge_languagelimit l WHERE l.problem_id = judge_problem.id)")
+		}
 		return q
+	}
+	if req.Lacks != "" {
+		ids, err := lacking(filter(db.DB.Table("judge_problem")), req.Lacks)
+		if err != nil {
+			return nil, err
+		}
+		filter = func(q *gorm.DB) *gorm.DB { return q.Where("judge_problem.id IN ?", ids) }
 	}
 
 	// Whitelisted sort columns: an unknown name or order falls back to the default.
@@ -284,8 +300,13 @@ func (s *ProblemService) ListProblems(req ListProblemsRequest) (*ListProblemsRes
 	}
 
 	result := make([]ProblemProfile, len(problems))
+	shown := make([]models.Problem, len(problems))
 	for i, p := range problems {
-		result[i] = problemToProfile(p.Problem, p.GroupName)
+		result[i], shown[i] = problemToProfile(p.Problem, p.GroupName), p.Problem
+	}
+	missing, err := MissingOf(shown)
+	if err != nil {
+		return nil, err
 	}
 	authors, err := problemAuthorRefs(result)
 	if err != nil {
@@ -297,6 +318,7 @@ func (s *ProblemService) ListProblems(req ListProblemsRequest) (*ListProblemsRes
 
 	return &ListProblemsResponse{
 		Problems: result,
+		Missing:  missing,
 		Total:    total,
 		Page:     req.Page,
 		PageSize: req.PageSize,
@@ -331,10 +353,13 @@ func (s *ProblemService) CreateProblem(req CreateProblemRequest) (*ProblemProfil
 	if err != nil {
 		return nil, err
 	}
-	if err := checkFieldLength(req.Source, 200, "source"); err != nil {
+	if err := cmp.Or(CheckCode(req.Code), CheckName(req.Name)); err != nil {
 		return nil, err
 	}
-	if err := checkFieldLength(req.OgImage, 150, "og_image"); err != nil {
+	if err := checkLength(req.Source, maxSource, ErrSourceTooLong); err != nil {
+		return nil, err
+	}
+	if err := checkLength(req.OgImage, maxOgImage, ErrOgImageLong); err != nil {
 		return nil, err
 	}
 	if req.PdfURL != "" && !storage.ValidPDFURL(req.PdfURL) {
@@ -430,7 +455,13 @@ func (s *ProblemService) CreateProblem(req CreateProblemRequest) (*ProblemProfil
 		if err := models.KeepVisibility(tx, models.ClosedProblem, problem.ID, models.ItemVisibility{}); err != nil {
 			return err
 		}
-		return relations.Sync[models.Profile](tx, &problem, "BannedUsers", fullList(req.BannedUserIDs), nil, nil)
+		if err := relations.Sync[models.Profile](tx, &problem, "BannedUsers", fullList(req.BannedUserIDs), nil, nil); err != nil {
+			return err
+		}
+		if req.IsPublic {
+			return checkReady(tx, problem.ID, problem.Code)
+		}
+		return nil
 	})
 	if err != nil {
 		return nil, err
@@ -454,6 +485,8 @@ func (s *ProblemService) UpdateProblem(req UpdateProblemRequest) (*ProblemProfil
 	updates := make(map[string]interface{})
 	oldCode := problem.Code
 	renaming := req.Code != nil && *req.Code != oldCode
+	// One that is public already may stay unfinished: its other fields can still be saved.
+	publishing := req.IsPublic != nil && *req.IsPublic && !problem.IsPublic
 	if renaming {
 		if err := checkNewCode(problem.ID, *req.Code); err != nil {
 			return nil, err
@@ -461,6 +494,9 @@ func (s *ProblemService) UpdateProblem(req UpdateProblemRequest) (*ProblemProfil
 		updates["code"] = *req.Code
 	}
 	if req.Name != nil {
+		if err := CheckName(*req.Name); err != nil {
+			return nil, err
+		}
 		updates["name"] = sanitization.SanitizeTitle(*req.Name)
 	}
 	if req.Description != nil {
@@ -519,7 +555,7 @@ func (s *ProblemService) UpdateProblem(req UpdateProblemRequest) (*ProblemProfil
 		updates["group_id"] = *req.GroupID
 	}
 	if req.Source != nil {
-		if err := checkFieldLength(*req.Source, 200, "source"); err != nil {
+		if err := checkLength(*req.Source, maxSource, ErrSourceTooLong); err != nil {
 			return nil, err
 		}
 		updates["source"] = *req.Source
@@ -538,7 +574,7 @@ func (s *ProblemService) UpdateProblem(req UpdateProblemRequest) (*ProblemProfil
 		updates["license_id"] = *req.LicenseID
 	}
 	if req.OgImage != nil {
-		if err := checkFieldLength(*req.OgImage, 150, "og_image"); err != nil {
+		if err := checkLength(*req.OgImage, maxOgImage, ErrOgImageLong); err != nil {
 			return nil, err
 		}
 		updates["og_image"] = *req.OgImage
@@ -645,6 +681,14 @@ func (s *ProblemService) UpdateProblem(req UpdateProblemRequest) (*ProblemProfil
 		if err := relations.Sync[models.Language](tx, &problem, "AllowedLangs", req.AllowedLangIDs, req.AddLangIDs, req.RemoveLangIDs); err != nil {
 			return err
 		}
+		if err := saveLanguageLimits(tx, problem.ID, req.LanguageLimits); err != nil {
+			return err
+		}
+		if publishing {
+			if err := checkReady(tx, problem.ID, oldCode); err != nil {
+				return err
+			}
+		}
 		if !renaming {
 			return nil
 		}
@@ -707,15 +751,23 @@ var problemM2MTables = []string{
 	"judge_judge_problems",
 }
 
-// newCodeRe is what a changed code may look like: it names a URL, the judges'
+// newCodeRe is what a new code may look like: it names a URL, the judges'
 // problem directory and the plagiarism report folder.
 var newCodeRe = regexp.MustCompile(`^[A-Za-z0-9_]+$`)
+
+// CheckCode refuses a code that a problem may not get (any more).
+func CheckCode(code string) error {
+	if len(code) > models.MaxPageCode || !newCodeRe.MatchString(code) {
+		return ErrInvalidCode
+	}
+	return nil
+}
 
 // CheckUnusedCode refuses a code that is no plain folder name, or under which the
 // tests of a deleted problem are still stored: a new problem would show them.
 func CheckUnusedCode(code string) error {
-	if len(code) > models.MaxPageCode || !newCodeRe.MatchString(code) {
-		return ErrInvalidCode
+	if err := CheckCode(code); err != nil {
+		return err
 	}
 	var taken int64
 	if err := db.DB.Model(&models.Problem{}).Where("code = ?", code).Count(&taken).Error; err != nil {
@@ -734,8 +786,8 @@ func CheckUnusedCode(code string) error {
 // checkNewCode says whether problem id can take the code now. Queued
 // submissions carry the old code to the judge, so they have to finish first.
 func checkNewCode(id uint, code string) error {
-	if len(code) > models.MaxPageCode || !newCodeRe.MatchString(code) {
-		return ErrInvalidCode
+	if err := CheckCode(code); err != nil {
+		return err
 	}
 	var n int64
 	if err := db.DB.Model(&models.Problem{}).Where("code = ? AND id <> ?", code, id).Count(&n).Error; err != nil {
@@ -840,6 +892,10 @@ func (s *ProblemService) DeleteProblem(req DeleteProblemRequest) error {
 			if err := tx.Where("problem_id = ?", id).Delete(model).Error; err != nil {
 				return err
 			}
+		}
+
+		if err := solution.DeleteAll(tx, id); err != nil {
+			return err
 		}
 
 		// judge_problempointsvote is v1's point-vote table; it has no model
@@ -1124,15 +1180,6 @@ func checkSuggesterExists(tx *gorm.DB, id *uint) error {
 	}
 	if count == 0 {
 		return ErrInvalidSuggester
-	}
-	return nil
-}
-
-// checkFieldLength rejects values over the model's varchar limit, which MySQL
-// would otherwise surface as a raw driver error.
-func checkFieldLength(value string, max int, field string) error {
-	if utf8.RuneCountInString(value) > max {
-		return fmt.Errorf("%w: %s must be at most %d characters", ErrFieldTooLong, field, max)
 	}
 	return nil
 }

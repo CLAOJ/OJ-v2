@@ -98,8 +98,8 @@ describe('adminForms', () => {
 
     it('problemFormToUpdate sends each changed field, 0 and empty ones too', () => {
         const f = problemToFormData(problem);
-        expect(problemFormToUpdate({ ...f, name: 'New', points: 0, is_public: false, source: '', author_ids: [4], code: 'b', date: '2026-12-01T09:00' }, f))
-            .toEqual({ name: 'New', points: 0, is_public: false, source: '', author_ids: [4], code: 'b', date: fromLocalInput('2026-12-01T09:00') });
+        expect(problemFormToUpdate({ ...f, name: 'New', points: 0, source: '', author_ids: [4], code: 'b', date: '2026-12-01T09:00' }, f))
+            .toEqual({ name: 'New', points: 0, source: '', author_ids: [4], code: 'b', date: fromLocalInput('2026-12-01T09:00') });
     });
 
     it('an emptied nullable field is cleared with its flag, never sent as null', () => {

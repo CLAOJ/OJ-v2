@@ -21,6 +21,7 @@ var V2OwnedModels = append(append([]any{
 	&Suggestion{}, &SuggestionFile{}, &SuggestionEvent{}, &SuggestionDraft{}, &AdminNotice{},
 	&OrganizationRight{}, &NavigationLabel{}, &PermissionGroupSetting{},
 	&KnownPermission{}, &PermissionMark{},
+	&ProblemSolution{}, &ProblemSolutionRun{}, &ProblemSolutionRunCase{},
 }, OrganizationTables...), NotificationTables...)
 
 // MigrateV2Owned creates or updates the v2-owned tables.

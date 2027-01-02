@@ -12,6 +12,7 @@ import (
 	"github.com/CLAOJ/claoj/burst"
 	"github.com/CLAOJ/claoj/contest_format"
 	"github.com/CLAOJ/claoj/db"
+	"github.com/CLAOJ/claoj/jobs"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/restriction"
 	"github.com/CLAOJ/claoj/scoring"
@@ -24,9 +25,6 @@ var ErrBadPacket = errors.New("bad judge packet")
 
 // maxFeedback is the width of judge_submissiontestcase.feedback.
 const maxFeedback = 50
-
-// statusOrder ranks case verdicts; the worst becomes the submission result.
-var statusOrder = map[string]int{"AC": 0, "SC": 1, "WA": 2, "MLE": 3, "TLE": 4, "IR": 5, "RTE": 6, "OLE": 7}
 
 // HandleEvent applies one packet a judge agent forwarded from tiervnoj.
 // judge is the authenticated judge_judge row and clientIP is where the request
@@ -49,6 +47,10 @@ func HandleEvent(judge *models.Judge, pkt Packet, clientIP string) error {
 	subID, ok := pkt.SubmissionID()
 	if !ok {
 		return fmt.Errorf("%w: %q has no submission-id", ErrBadPacket, pkt.Name())
+	}
+
+	if run, ok := jobs.RunOf(subID); ok {
+		return onRun(run, subID, pkt)
 	}
 
 	switch pkt.Name() {
@@ -161,11 +163,10 @@ func onGradingBegin(judge *models.Judge, subID uint) error {
 }
 
 func onTestCase(subID uint, pkt Packet) error {
-	casesRaw, ok := pkt["cases"].([]interface{})
-	if !ok {
-		return fmt.Errorf("%w: cases must be an array", ErrBadPacket)
+	rows, err := readCases(pkt)
+	if err != nil || len(rows) == 0 {
+		return err
 	}
-
 	batch, err := currentBatch(subID)
 	if err != nil {
 		return err
@@ -174,45 +175,12 @@ func onTestCase(subID uint, pkt Packet) error {
 	if err != nil {
 		return err
 	}
-
-	var rows []models.SubmissionTestCase
 	var positions []int
 	maxPos := 0
-	for _, raw := range casesRaw {
-		c, ok := raw.(map[string]interface{})
-		if !ok {
-			continue
-		}
-		posVal, ok := c["position"].(float64)
-		if !ok {
-			continue
-		}
-		statusVal, ok := c["status"].(float64)
-		if !ok {
-			continue
-		}
-		pos := int(posVal)
-		if pos > maxPos {
-			maxPos = pos
-		}
-		t, m, p, total := num(c["time"]), num(c["memory"]), num(c["points"]), num(c["total-points"])
-		rows = append(rows, models.SubmissionTestCase{
-			SubmissionID:     subID,
-			Case:             pos,
-			Batch:            batch,
-			Status:           caseStatus(int(statusVal)),
-			Time:             &t,
-			Memory:           &m,
-			Points:           &p,
-			Total:            &total,
-			Feedback:         truncate(str(c["feedback"]), maxFeedback),
-			ExtendedFeedback: str(c["extended-feedback"]),
-			Output:           str(c["output"]),
-		})
-		positions = append(positions, pos)
-	}
-	if len(rows) == 0 {
-		return nil
+	for i := range rows {
+		rows[i].SubmissionID, rows[i].Batch = subID, batch
+		positions = append(positions, rows[i].Case)
+		maxPos = max(maxPos, rows[i].Case)
 	}
 
 	err = db.DB.Transaction(func(tx *gorm.DB) error {
@@ -230,6 +198,43 @@ func onTestCase(subID uint, pkt Packet) error {
 	}
 	PostSubmissionState(subID, "test-case", map[string]interface{}{"id": maxPos})
 	return nil
+}
+
+// readCases reads the tests of a test-case-status packet, without the submission and
+// the subtask they belong to.
+func readCases(pkt Packet) ([]models.SubmissionTestCase, error) {
+	casesRaw, ok := pkt["cases"].([]interface{})
+	if !ok {
+		return nil, fmt.Errorf("%w: cases must be an array", ErrBadPacket)
+	}
+	var rows []models.SubmissionTestCase
+	for _, raw := range casesRaw {
+		c, ok := raw.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		pos, ok := c["position"].(float64)
+		if !ok {
+			continue
+		}
+		status, ok := c["status"].(float64)
+		if !ok {
+			continue
+		}
+		t, m, p, total := num(c["time"]), num(c["memory"]), num(c["points"]), num(c["total-points"])
+		rows = append(rows, models.SubmissionTestCase{
+			Case:             int(pos),
+			Status:           caseStatus(int(status)),
+			Time:             &t,
+			Memory:           &m,
+			Points:           &p,
+			Total:            &total,
+			Feedback:         truncate(str(c["feedback"]), maxFeedback),
+			ExtendedFeedback: str(c["extended-feedback"]),
+			Output:           str(c["output"]),
+		})
+	}
+	return rows, nil
 }
 
 func onGradingEnd(subID uint) error {
@@ -281,7 +286,7 @@ func finishGrading(subID uint, released bool) error {
 		} else {
 			subtasks[*c.Batch] = subtask{casePts, caseTotal}
 		}
-		if statusOrder[c.Status] > statusOrder[worstStatus] {
+		if models.ResultOrder[c.Status] > models.ResultOrder[worstStatus] {
 			worstStatus = c.Status
 		}
 	}

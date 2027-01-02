@@ -30,7 +30,7 @@ func setupAdminDetailDB(t *testing.T) {
 	require.NoError(t, database.AutoMigrate(models.OrganizationTables...))
 	require.NoError(t, database.AutoMigrate(
 		&models.ExamHeldSubmission{}, &models.ContestMode{}, &models.ContestParticipationState{},
-		&models.AuthUser{}, &models.Profile{}, &models.Organization{}, &models.Language{},
+		&models.AuthUser{}, &models.Profile{}, &models.Organization{}, &models.Language{}, &models.LanguageLimit{}, &models.ProblemSolution{}, &models.ProblemSolutionRun{}, &models.ProblemSolutionRunCase{},
 		&models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{}, &models.SuggestionDraft{}, &models.OrganizationRight{}, &models.ContestTag{},
 		&models.Contest{}, &models.JudgeRole{}, &models.ContestJudge{}, &models.ContestParticipation{}, &models.Submission{}, &models.ContestSubmission{},
 		// Django auth tables, so auth.GetAccess resolves real permission rows.

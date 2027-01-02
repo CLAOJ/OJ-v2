@@ -70,7 +70,7 @@ func SetupIntegrationDB(t *testing.T) *TestDB {
 		&models.UserRestriction{},
 		&models.UserRestrictionBaseline{},
 		&models.Profile{}, &models.UserPreference{},
-		&models.Language{},
+		&models.Language{}, &models.LanguageLimit{},
 		&models.Judge{},
 		&models.ProblemGroup{},
 		&models.ProblemType{},

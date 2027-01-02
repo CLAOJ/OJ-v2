@@ -113,8 +113,8 @@ func SanitizeTicketBody(input string) string {
 
 // SanitizeTitle sanitizes titles (no HTML allowed)
 func SanitizeTitle(input string) string {
-	if len(input) > 200 {
-		input = input[:200]
+	if r := []rune(input); len(r) > 200 { // characters: a cut inside one cannot be stored
+		input = string(r[:200])
 	}
 	return sanitizeText(StrictPolicy, input)
 }

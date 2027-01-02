@@ -10,12 +10,15 @@ import MathRenderer from '@/components/ui/MathRenderer';
 import CodeEditor from '@/components/ui/CodeEditor';
 import { useCodeDraft } from '@/hooks/useCodeDraft';
 import EditorThemeSelect from '@/components/ui/EditorThemeSelect';
-import { dropDraft, isStaleDraft, loadDraft, saveDraft, store } from '@/lib/codeDraft';
+import { dropDraft, isStaleDraft, loadDraft, saveDraft, store, LANG_KEY, preferredLanguage } from '@/lib/codeDraft';
 import { isStockSource, templateFor } from '@/lib/codeLanguage';
 import { ProblemExams } from '@/components/problems/ProblemExams';
 import { HiddenNotice } from '@/components/common/HiddenNotice';
 import { Badge } from '@/components/ui/Badge';
 import { AttemptBar } from '@/components/exams/AttemptBar';
+import { LanguageLimitNote } from '@/components/problems/LanguageLimitNote';
+import { LockedNotice } from '@/components/problems/LockedNotice';
+import { SampleNotice } from '@/components/problems/SampleNotice';
 import { ProblemTimeLeft } from '@/components/exams/TimeLeft';
 import { useActiveContest } from '@/lib/activeContest';
 import { useRecountAttempt, useRunningAttempt } from '@/lib/examAttempts';
@@ -89,7 +92,6 @@ const PdfStatementViewer = dynamic(() => import('@/components/ui/PdfStatementVie
 
 // Per-browser conveniences only.
 const LAYOUT_KEY = 'claoj-problem-layout';
-const LANG_KEY = 'claoj-problem-lang';
 
 // Which side columns are open on a wide screen, and the editor width once dragged.
 type Layout = { l: boolean; r: boolean; rw?: number };
@@ -323,14 +325,9 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
     // Keep the selected language pinned to something the problem allows. The
     // last language picked on any problem wins, then a C++ variant.
     useEffect(() => {
-        const allowed = problem?.languages;
-        if (!allowed?.length) return;
-        if (allowed.some(l => l.key === language)) return;
-        const last = store.get(LANG_KEY);
-        const preferred = allowed.find(l => l.key === last)
-            ?? allowed.find(l => l.key === 'CPP17')
-            ?? allowed.find(l => l.key.startsWith('CPP'))
-            ?? allowed[0];
+        const allowed = problem?.languages ?? [];
+        const preferred = preferredLanguage(allowed);
+        if (!preferred || allowed.some(l => l.key === language)) return;
         setLanguage(preferred.key);
         replaceCode(codeFor(preferred.key));
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -466,6 +463,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
     };
 
     const handleSubmitClick = () => requireAuth(() => {
+        if (problem?.locked) return; // the shortcut of the editor comes here too
         if (isFileOnly && !submissionFile) {
             // The file picker lives in the editor column; open it if folded.
             if (!layout.r) toggleSide('r');
@@ -525,7 +523,8 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
     const submitButton = (
         <button
             onClick={handleSubmitClick}
-            disabled={isSubmitting}
+            disabled={isSubmitting || !!problem.locked}
+            aria-describedby={problem.locked ? 'submit-locked' : undefined}
             className="flex min-h-10 sm:min-h-0 items-center gap-2 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-medium transition-all disabled:opacity-50"
         >
             {isSubmitting ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
@@ -718,7 +717,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                             <Link href={problemTicketsPath(problem.code)} className={rowCls}><MessageSquare size={16} />{t('manageTickets')}</Link>
                             <Link href={`/admin/problems/${problem.code}/edit`} className={rowCls}><Pencil size={16} />{t('editProblem')}</Link>
                             {!problem.is_manually_managed && (
-                                <Link href={`/admin/problems/${problem.code}/data`} className={rowCls}><Database size={16} />{t('editTestData')}</Link>
+                                <Link href={`/admin/problems/${problem.code}/edit?part=tests`} className={rowCls}><Database size={16} />{t('editTestData')}</Link>
                             )}
                         </Section>
                     )}
@@ -813,6 +812,9 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                         {!lock && (
                             <HiddenNotice kind="problem" canEdit={problem.can_edit} visible={problem.is_public} editHref={`/admin/problems/${problem.code}/edit`} />
                         )}
+                        {/* On a phone the editor, with the same notice, is behind a tab. */}
+                        <LockedNotice problem={problem} className={layout.r ? 'lg:hidden' : undefined} />
+                        {!lock && <SampleNotice problem={problem} />}
                         <header className="space-y-2 max-lg:pt-3">
                             <h1 className="text-2xl sm:text-3xl lg:text-4xl font-semibold tracking-tight leading-tight text-balance">
                                 {problem.name}
@@ -1061,6 +1063,9 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                             </div>
                         </div>
                     </div>
+
+                    <LockedNotice problem={problem} id="submit-locked" />
+                    <LanguageLimitNote limits={problem.language_limits} language={selectedLanguage} />
 
                     <div className="hidden lg:flex items-center justify-between gap-2 text-xs text-muted-foreground">
                         <span>{t('layout.languagesAllowed', { count: problem.languages.length })}</span>

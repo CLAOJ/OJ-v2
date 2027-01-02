@@ -18,6 +18,7 @@ import (
 	"github.com/CLAOJ/claoj/service/navigation"
 	"github.com/CLAOJ/claoj/service/organization"
 	"github.com/CLAOJ/claoj/service/problem"
+	"github.com/CLAOJ/claoj/service/solution"
 	"github.com/CLAOJ/claoj/service/problemgroup"
 	"github.com/CLAOJ/claoj/service/problemtype"
 	"github.com/CLAOJ/claoj/service/submission"
@@ -209,7 +210,6 @@ func AdminProblemClone(c *gin.Context) {
 	var input struct {
 		NewCode        string `json:"new_code" binding:"required"`
 		NewName        string `json:"new_name" binding:"required"`
-		CopyData       bool   `json:"copy_data"`        // Copy test cases and data files
 		CopyAuthors    bool   `json:"copy_authors"`     // Copy authors, curators, testers
 		CopySettings   bool   `json:"copy_settings"`    // Copy allowed languages, types, organizations
 		NewDescription string `json:"new_description"`  // Optional new description
@@ -221,10 +221,11 @@ func AdminProblemClone(c *gin.Context) {
 		return
 	}
 
-	// Check if new code already exists
-	var existing models.Problem
-	if err := db.DB.Where("code = ?", input.NewCode).First(&existing).Error; err == nil {
-		c.JSON(http.StatusBadRequest, apiUserError("problem code already exists"))
+	if err := problem.CheckName(input.NewName); err != nil {
+		c.JSON(http.StatusBadRequest, atField(apiClientError(err), err))
+		return
+	}
+	if !answerCodeError(c, problem.CheckUnusedCode(input.NewCode)) {
 		return
 	}
 
@@ -263,7 +264,23 @@ func AdminProblemClone(c *gin.Context) {
 		// Don't copy: UserCount, AcRate, Date, SuggesterID, etc.
 	}
 
-	if err := db.DB.Create(&newProblem).Error; err != nil {
+	err := db.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(&newProblem).Error; err != nil {
+			return err
+		}
+		if input.CopySettings {
+			// Without them a slow language would get less time than in the original.
+			if err := problem.CopyLanguageLimits(tx, sourceProblem.ID, newProblem.ID); err != nil {
+				return err
+			}
+		}
+		// Who may only see the original must not get its solutions.
+		if !auth.CanEditProblem(c, &sourceProblem) {
+			return nil
+		}
+		return solution.Copy(tx, sourceProblem.ID, newProblem.ID)
+	})
+	if err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return
 	}

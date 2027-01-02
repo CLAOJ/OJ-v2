@@ -35,6 +35,7 @@ jest.mock('@/lib/adminApi', () => ({
     adminUserApi: { detail: jest.fn() },
     adminOrganizationApi: { list: jest.fn() },
 }));
+jest.mock('@/components/providers/ConfirmProvider', () => ({ useConfirm: () => jest.fn() }));
 jest.mock('@/components/providers/AuthProvider', () => ({
     useAuth: () => ({ user: { id: 1, is_staff: true, is_superuser: true, permissions: [] } }),
 }));
@@ -143,13 +144,14 @@ describe('the statement in the problem editor', () => {
         const statement = await screen.findByRole('textbox', { name: /^storyLabel/ });
         expect((statement as HTMLTextAreaElement).required).toBe(required);
         // The API stores a file name here, which a type="url" field would refuse to send.
-        expect(screen.getByLabelText('problemForm.pdfUrlLabel')).toBeValid();
+        expect(screen.getByLabelText('pdfUrlLabel')).toBeValid();
     });
 
-    it('keeps the text required for a new problem, as the API does', () => {
+    it('asks for no text once a new problem has a PDF, as the API does', () => {
         renderWithQuery(<ProblemForm onSubmit={jest.fn()} />);
-        fireEvent.change(screen.getByLabelText('problemForm.pdfUrlLabel'), { target: { value: 'statement.pdf' } });
         expect(screen.getByRole('textbox', { name: /^storyLabel/ })).toBeRequired();
+        fireEvent.change(screen.getByLabelText('pdfUrlLabel'), { target: { value: 'statement.pdf' } });
+        expect(screen.getByRole('textbox', { name: /^storyLabel/ })).not.toBeRequired();
     });
 });
 
@@ -159,9 +161,9 @@ it('shows the suggester of a draft only what they may change', async () => {
     const { container } = renderWithQuery(<EditProblemPage />);
     await screen.findByDisplayValue('A plus B');
     expect(container.querySelector('#problem-code')).toHaveAttribute('readonly');
-    for (const id of ['#problem-group', '#problem-authors', '#allowed-languages', 'input[name=is_public]', 'input[name=source]']) {
+    for (const id of ['#problem-group', '#problem-authors', '#allowed-languages', 'input[name=source]']) {
         expect(container.querySelector(id)).toBeNull();
     }
     const links = screen.getAllByRole('link').map(a => a.getAttribute('href'));
-    expect(links).toEqual(['/suggest/mine', '/admin/problems/aplusb/data']);
+    expect(links).toEqual(['/suggest/mine', '/problem/aplusb']);
 });

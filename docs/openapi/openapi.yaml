@@ -5182,305 +5182,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-  /api/admin/language-limit/{id}:
-    get:
-      tags:
-      - Language-Limits
-      summary: Get one language limit
-      operationId: adminLanguageLimitDetail
-      description: 404 for a non-numeric id, a missing row, or a problem the caller cannot edit.
-      security:
-      - BearerToken: []
-      - AccessTokenCookie: []
-      x-required-permission:
-      - judge.edit_own_problem
-      - judge.edit_all_problem
-      - judge.edit_public_problem
-      parameters:
-      - name: id
-        in: path
-        required: true
-        description: Language limit id (c.Param).
-        schema:
-          type: integer
-          format: int64
-      responses:
-        '200':
-          description: The limit row with associations.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  data:
-                    $ref: '#/components/schemas/LanguageLimit'
-        '400':
-          description: Invalid id.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '404':
-          description: Language limit not found or not editable by the caller.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-    patch:
-      tags:
-      - Language-Limits
-      summary: Update a language limit's time and memory limits
-      operationId: adminLanguageLimitUpdate
-      description: 'Only positive time_limit / memory_limit values are written; zero values leave the column untouched. canEditProblemID
-        decides access.
-
-        '
-      security:
-      - BearerToken: []
-        CSRFToken: []
-      - AccessTokenCookie: []
-        CSRFToken: []
-      x-required-permission:
-      - judge.edit_own_problem
-      - judge.edit_all_problem
-      - judge.edit_public_problem
-      parameters:
-      - name: id
-        in: path
-        required: true
-        description: Language limit id (c.Param).
-        schema:
-          type: integer
-          format: int64
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AdminLanguageLimitUpdateRequest'
-      responses:
-        '200':
-          description: Updated, with associations reloaded.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  data:
-                    $ref: '#/components/schemas/LanguageLimit'
-                  success:
-                    type: boolean
-                  message:
-                    type: string
-        '400':
-          description: Invalid id, JSON bind error, or a changed limit out of range (see adminProblemCreate).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '404':
-          description: Language limit not found or not editable by the caller.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '500':
-          description: Update failed.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/ForbiddenWrite'
-    delete:
-      tags:
-      - Language-Limits
-      summary: Delete a language limit
-      operationId: adminLanguageLimitDelete
-      description: canEditProblemID (auth.CanEditProblem) decides access.
-      security:
-      - BearerToken: []
-        CSRFToken: []
-      - AccessTokenCookie: []
-        CSRFToken: []
-      x-required-permission:
-      - judge.edit_own_problem
-      - judge.edit_all_problem
-      - judge.edit_public_problem
-      parameters:
-      - name: id
-        in: path
-        required: true
-        description: Language limit id (c.Param).
-        schema:
-          type: integer
-          format: int64
-      responses:
-        '200':
-          description: Deleted.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                  message:
-                    type: string
-        '400':
-          description: Invalid id.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '404':
-          description: Language limit not found or not editable by the caller.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '500':
-          description: Delete failed.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/ForbiddenWrite'
-  /api/admin/language-limits:
-    get:
-      tags:
-      - Language-Limits
-      summary: List language limits the caller may edit
-      operationId: adminLanguageLimitList
-      description: 'Rows are narrowed by auth.ScopeEditableProblems on problem_id. Language and Problem associations are preloaded.
-
-        '
-      security:
-      - BearerToken: []
-      - AccessTokenCookie: []
-      x-required-permission:
-      - judge.edit_own_problem
-      - judge.edit_all_problem
-      - judge.edit_public_problem
-      parameters:
-      - name: problem_id
-        in: query
-        required: false
-        description: Filter by problem id (c.Query).
-        schema:
-          type: string
-      - name: page
-        in: query
-        required: false
-        schema:
-          type: integer
-          minimum: 1
-          default: 1
-      - name: page_size
-        in: query
-        required: false
-        schema:
-          type: integer
-          minimum: 1
-          maximum: 1000
-          default: 100
-      responses:
-        '200':
-          description: Slim limit rows plus total.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  data:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/LanguageLimitItem'
-                  total:
-                    type: integer
-                    format: int64
-        '500':
-          description: Query failed.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-    post:
-      tags:
-      - Language-Limits
-      summary: Create a language limit for a problem
-      operationId: adminLanguageLimitCreate
-      description: 'canEditProblemID (auth.CanEditProblem) decides access; a problem+language pair may only exist once.
-
-        '
-      security:
-      - BearerToken: []
-        CSRFToken: []
-      - AccessTokenCookie: []
-        CSRFToken: []
-      x-required-permission:
-      - judge.edit_own_problem
-      - judge.edit_all_problem
-      - judge.edit_public_problem
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AdminLanguageLimitCreateRequest'
-      responses:
-        '201':
-          description: Created, with associations reloaded.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  data:
-                    $ref: '#/components/schemas/LanguageLimit'
-                  success:
-                    type: boolean
-                  message:
-                    type: string
-        '400':
-          description: Bind error (problem_id, language_id, time_limit, memory_limit required), or a limit out of range (see adminProblemCreate).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '403':
-          description: No edit permission on this problem.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '409':
-          description: A limit already exists for this problem and language.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '500':
-          description: Insert failed.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
   /api/admin/language/{id}:
     get:
       tags:
@@ -8680,19 +8381,26 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ProblemRefusal'
         '403':
           description: Not allowed to edit the problem, or not allowed to make it public.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ProblemRefusal'
         '404':
           description: Problem not found.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Another problem has the new code, files are left under it, submissions are still being judged, or the
+            problem belongs to a private organization. With not_ready, a hidden problem lacks what missing lists, and nothing was saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemRefusal'
         '500':
           description: Server error.
           content:
@@ -8855,13 +8563,19 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ProblemRefusal'
         '404':
           description: Source problem not found or not visible to the caller.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Files of a deleted problem are still stored under this code.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemRefusal'
         '500':
           description: Server error.
           content:
@@ -8982,7 +8696,7 @@ paths:
       requestBody:
         required: true
         description: 'JSON body, or multipart/form-data for the admin data page. In multipart mode the "type" field selects
-          the mode: config (checker/grader fields), single (input/output fields, appends one test case), batch (.zip alone
+          the mode: config (checker/grader fields), single (input/output fields, of which one may be empty, appends one test case), batch (.zip alone
           or loose .in/.inp/.out/.ans files, replaces all test cases, or appends a subtask when subtask_points is set). Test
           data is always saved; syncing to the judges is best effort and reported in judge_synced / judge_sync_error. Who edits the problem only
           for its organization may use config, except Python files, custom_judge and arguments such as flags (403), but not
@@ -9391,6 +9105,505 @@ paths:
       security:
       - BearerToken: []
       - AccessTokenCookie: []
+  /api/admin/problem/{code}/check:
+    post:
+      tags:
+      - Editor-Problems
+      summary: Look over a problem
+      operationId: adminProblemCheck
+      description: 'Says what keeps the problem from being public and what its setters may want to look at, from the stored problem and the last runs of its codes; it changes nothing and runs nothing. Only clients can take a statement apart, so they send its examples; null when they cannot be read. Permission: judge.edit_own_problem, plus judge.edit_all_problem, or judge.edit_public_problem when the
+        problem is public, or author/curator of the problem; the suggester of an unpublished draft; superuser always allowed.'
+      x-required-permission:
+      - judge.edit_own_problem
+      - judge.edit_all_problem
+      - judge.edit_public_problem
+      parameters:
+      - name: code
+        in: path
+        required: true
+        description: Problem code.
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                examples:
+                  type: array
+                  nullable: true
+                  maxItems: 50
+                  items:
+                    $ref: '#/components/schemas/ProblemExample'
+      responses:
+        '200':
+          description: The findings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemCheck'
+        '400':
+          description: Invalid body.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: Too many or too long examples.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The caller may not edit this problem.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Problem not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Database error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+      - BearerToken: []
+        CSRFToken: []
+      - AccessTokenCookie: []
+        CSRFToken: []
+  /api/admin/problem/{code}/data/examples:
+    post:
+      tags:
+      - Editor-Problems
+      summary: Add the examples of the statement to the tests
+      operationId: adminProblemDataExamples
+      description: 'Adds the examples whose input no test has yet, in front of the tests or at the start of a subtask, and gives the judges the tests. Permission: judge.edit_own_problem, plus judge.edit_all_problem, or judge.edit_public_problem when the
+        problem is public, or author/curator of the problem; the suggester of an unpublished draft; superuser always allowed.'
+      x-required-permission:
+      - judge.edit_own_problem
+      - judge.edit_all_problem
+      - judge.edit_public_problem
+      parameters:
+      - name: code
+        in: path
+        required: true
+        description: Problem code.
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                examples:
+                  type: array
+                  maxItems: 50
+                  items:
+                    $ref: '#/components/schemas/ProblemExample'
+                subtask:
+                  type: integer
+                  description: Number of the subtask, from 1; 0 or absent for none.
+      responses:
+        '200':
+          description: How many were added.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - type: object
+                  properties:
+                    added:
+                      type: integer
+                    judge_synced:
+                      type: boolean
+                    judge_sync_error:
+                      type: string
+        '400':
+          description: Invalid body.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: code is subtask_needed, with the number of subtasks, when every test is in one and none or an unknown one was named; tests_elsewhere when the tests are not managed here.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  code:
+                    type: string
+                    enum: [subtask_needed, tests_elsewhere]
+                  subtasks:
+                    type: integer
+        '413':
+          description: Too many or too long examples, or the draft has no room left.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The caller may not edit this problem.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Problem not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Database error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+      - BearerToken: []
+        CSRFToken: []
+      - AccessTokenCookie: []
+        CSRFToken: []
+  /api/admin/problem/{code}/solutions:
+    get:
+      tags:
+      - Editor-Problems
+      summary: List the sample code and check codes of a problem
+      operationId: adminProblemSolutionList
+      description: 'Codes that the setters keep to prove the tests, the sample code first, each with its last run. Permission: judge.edit_own_problem, plus judge.edit_all_problem, or judge.edit_public_problem when the
+        problem is public, or author/curator of the problem; the suggester of an unpublished draft; superuser always allowed.'
+      x-required-permission:
+      - judge.edit_own_problem
+      - judge.edit_all_problem
+      - judge.edit_public_problem
+      parameters:
+      - name: code
+        in: path
+        required: true
+        description: Problem code.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The codes of the problem as they are now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemSolutionList'
+        '403':
+          description: The caller may not edit this problem.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Problem not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Database error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+      - BearerToken: []
+      - AccessTokenCookie: []
+    post:
+      tags:
+      - Editor-Problems
+      summary: Add a sample code or a check code
+      operationId: adminProblemSolutionCreate
+      description: 'One sample code and up to five check codes. Nothing is run. Permission: judge.edit_own_problem, plus judge.edit_all_problem, or judge.edit_public_problem when the
+        problem is public, or author/curator of the problem; the suggester of an unpublished draft; superuser always allowed.'
+      x-required-permission:
+      - judge.edit_own_problem
+      - judge.edit_all_problem
+      - judge.edit_public_problem
+      parameters:
+      - name: code
+        in: path
+        required: true
+        description: Problem code.
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProblemSolutionInput'
+      responses:
+        '200':
+          description: The codes of the problem as they are now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemSolutionList'
+        '400':
+          description: Invalid body; code is solution_source, solution_language, solution_name or solution_expected.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemRefusal'
+        '409':
+          description: code is solution_exists (there is a sample code) or solutions_full (five check codes).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemRefusal'
+        '403':
+          description: The caller may not edit this problem.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Problem not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Database error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+      - BearerToken: []
+        CSRFToken: []
+      - AccessTokenCookie: []
+        CSRFToken: []
+  /api/admin/problem/{code}/solutions/run:
+    post:
+      tags:
+      - Editor-Problems
+      summary: Run codes of a problem again
+      operationId: adminProblemSolutionRun
+      description: 'Judges them on every test in place of their last runs, through a queue that judges read last; no submission is made. Codes in a language that the problem does not allow are left out. 403 also when the caller is restricted from submitting. Permission: judge.edit_own_problem, plus judge.edit_all_problem, or judge.edit_public_problem when the
+        problem is public, or author/curator of the problem; the suggester of an unpublished draft; superuser always allowed.'
+      x-required-permission:
+      - judge.edit_own_problem
+      - judge.edit_all_problem
+      - judge.edit_public_problem
+      parameters:
+      - name: code
+        in: path
+        required: true
+        description: Problem code.
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ids:
+                  type: array
+                  description: The codes to run; empty for all.
+                  items:
+                    type: integer
+      responses:
+        '200':
+          description: The codes of the problem as they are now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemSolutionList'
+        '400':
+          description: Invalid body; code is solution_source, solution_language, solution_name or solution_expected.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemRefusal'
+        '409':
+          description: code is no_tests.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemRefusal'
+        '403':
+          description: The caller may not edit this problem.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Problem not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Database error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+      - BearerToken: []
+        CSRFToken: []
+      - AccessTokenCookie: []
+        CSRFToken: []
+  /api/admin/problem/{code}/solution/{id}:
+    patch:
+      tags:
+      - Editor-Problems
+      summary: Change a code of a problem
+      operationId: adminProblemSolutionUpdate
+      description: 'Replaces name, language, source and expected result; is_main cannot change. Permission: judge.edit_own_problem, plus judge.edit_all_problem, or judge.edit_public_problem when the
+        problem is public, or author/curator of the problem; the suggester of an unpublished draft; superuser always allowed.'
+      x-required-permission:
+      - judge.edit_own_problem
+      - judge.edit_all_problem
+      - judge.edit_public_problem
+      parameters:
+      - name: code
+        in: path
+        required: true
+        description: Problem code.
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        description: Id of the code.
+        schema:
+          type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProblemSolutionInput'
+      responses:
+        '200':
+          description: The codes of the problem as they are now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemSolutionList'
+        '400':
+          description: Invalid body; code is solution_source, solution_language, solution_name or solution_expected.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemRefusal'
+        '409':
+          description: code is solution_changed, as somebody else saved it after version.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemRefusal'
+        '403':
+          description: The caller may not edit this problem.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Problem not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Database error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+      - BearerToken: []
+        CSRFToken: []
+      - AccessTokenCookie: []
+        CSRFToken: []
+    delete:
+      tags:
+      - Editor-Problems
+      summary: Delete a code of a problem
+      operationId: adminProblemSolutionDelete
+      description: 'Its run goes too. Permission: judge.edit_own_problem, plus judge.edit_all_problem, or judge.edit_public_problem when the
+        problem is public, or author/curator of the problem; the suggester of an unpublished draft; superuser always allowed.'
+      x-required-permission:
+      - judge.edit_own_problem
+      - judge.edit_all_problem
+      - judge.edit_public_problem
+      parameters:
+      - name: code
+        in: path
+        required: true
+        description: Problem code.
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        description: Id of the code.
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: The codes of the problem as they are now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemSolutionList'
+        '403':
+          description: The caller may not edit this problem.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Problem not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Database error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+      - BearerToken: []
+        CSRFToken: []
+      - AccessTokenCookie: []
+        CSRFToken: []
   /api/admin/problem/{code}/data/reorder:
     patch:
       tags:
@@ -9449,8 +9662,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Nothing was changed; code is tests_changed (the list does not match the tests of the problem), dependency_order (a subtask stands before one that it needs) or subtask_order (the rows of a subtask are not together).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemRefusal'
         '500':
-          description: A listed test case does not belong to this problem, or a database error.
+          description: Database error.
           content:
             application/json:
               schema:
@@ -10549,6 +10768,19 @@ paths:
         description: Sort direction (asc/desc).
         schema:
           type: string
+      - name: lacks
+        in: query
+        required: false
+        description: Only problems that lack this; sample means that no sample code is accepted on the present tests and limits.
+        schema:
+          type: string
+          enum: [statement, languages, tests, sample]
+      - name: own_limits
+        in: query
+        required: false
+        description: With true, only problems where a language has limits of its own.
+        schema:
+          type: string
       - name: creator
         in: query
         required: false
@@ -10630,13 +10862,19 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ProblemRefusal'
         '403':
           description: Not allowed to make this problem public.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Files of a deleted problem are still stored under this code.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemRefusal'
         '500':
           description: Server error.
           content:
@@ -10683,7 +10921,7 @@ paths:
                   description: Number of slices sent, 1..128.
                 code:
                   type: string
-                  description: At most 32 letters, digits or _, starting with a letter or digit.
+                  description: At most 28 letters, digits or _.
                 name:
                   type: string
                   description: At most 100 characters.
@@ -10712,6 +10950,20 @@ paths:
                     properties:
                       code:
                         type: string
+                  notes:
+                    type: array
+                    description: What the setter should look at. solution_left_out says why the main solution did not become the sample code.
+                    items:
+                      type: object
+                      properties:
+                        code:
+                          type: string
+                        text:
+                          type: string
+                        args:
+                          type: object
+                          additionalProperties:
+                            type: string
         '400':
           description: The package is refused, or upload_missing, bad_code, no_language, bad_limits or bad_options.
           content:
@@ -24067,7 +24319,7 @@ paths:
         otherwise 403. The organization is forced: `is_organization_private = true` and `organization_ids = [<id>]` are set regardless
         of what the body says (unlike the staff route, which strips those fields when `judge.create_private_problem` is missing),
         `date` defaults to now and the caller is always appended to `author_ids`. Body validation uses the admin create bindings
-        (`code`, `name`, `description`, `points`, `time_limit`, `memory_limit` required). Without the permission, the code has to
+        (`code`, `name`, `points`, `time_limit`, `memory_limit` required). Without the permission, the code has to
         start with `viewer_rights.prefix` of the organization (400, code `code_prefix`).'
       x-required-permission:
       - judge.create_organization_problem
@@ -24117,7 +24369,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ProblemRefusal'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -26032,7 +26284,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ProblemRefusal'
         '401':
           description: 'auth.CurrentProfileID found no judge_profile for the caller ({"error": "profile not found"}).'
           content:
@@ -26049,6 +26301,12 @@ paths:
                 - $ref: '#/components/schemas/ErrorResponse'
                 - $ref: '#/components/schemas/RestrictedError'
                 - $ref: '#/components/schemas/CSRFError'
+        '409':
+          description: Files of a deleted problem are still stored under this code.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemRefusal'
         '500':
           description: Code-uniqueness or language lookup failed, or CreateProblem returned an unclassified error; v2.apiError
             returns the generic "An error occurred. Please try again.".
@@ -29188,6 +29446,11 @@ components:
     AdminProblemListItem:
       type: object
       properties:
+        missing:
+          type: array
+          description: What keeps the problem from being solved and from being made public.
+          items:
+            $ref: '#/components/schemas/ProblemMissing'
         id:
           type: integer
         code:
@@ -29225,6 +29488,24 @@ components:
     ProblemProfile:
       type: object
       properties:
+        missing:
+          type: array
+          description: What the problem needs before it can be public.
+          items:
+            $ref: '#/components/schemas/ProblemMissing'
+        sample:
+          $ref: '#/components/schemas/SolutionState'
+        can_publish:
+          type: boolean
+          description: The caller may make the problem public.
+        can_hide:
+          type: boolean
+          description: The caller may hide the problem while it is public; otherwise is_public false is ignored.
+        language_limits:
+          type: array
+          description: The languages with limits of their own.
+          items:
+            $ref: '#/components/schemas/ProblemLanguageLimit'
         draft_only:
           type: boolean
           description: Present and true when the caller edits the problem only as the suggester of its draft, so that only the
@@ -29362,18 +29643,22 @@ components:
       required:
       - code
       - name
-      - description
       - points
       - time_limit
       - memory_limit
       properties:
         code:
           type: string
-          description: Unique problem code (compared case-insensitively).
+          description: Unique problem code (compared case-insensitively), at most 28 letters, digits or _.
         name:
           type: string
+          description: At most 100 characters.
         description:
           type: string
+          description: May be empty with a pdf_url or pdf_later.
+        pdf_later:
+          type: boolean
+          description: The statement is a PDF that is uploaded next. Without a description and pdf_url the problem cannot be public then.
         points:
           type: number
         partial:
@@ -29452,6 +29737,11 @@ components:
     AdminProblemUpdateInput:
       type: object
       properties:
+        language_limits:
+          type: array
+          description: Only the languages whose own limits change; both numbers null remove them.
+          items:
+            $ref: '#/components/schemas/ProblemLanguageLimit'
         code:
           type: string
           maxLength: 28
@@ -29575,12 +29865,9 @@ components:
       properties:
         new_code:
           type: string
-          description: Code of the clone; must not already exist.
+          description: At most 28 letters, digits or _; must not already exist, nor have files left from a deleted problem.
         new_name:
           type: string
-        copy_data:
-          type: boolean
-          description: Copy test cases and data files.
         copy_authors:
           type: boolean
           description: Copy authors, curators and testers.
@@ -29696,6 +29983,7 @@ components:
       properties:
         test_cases:
           type: array
+          description: Every row of the problem, starts and ends of subtasks included, each with its own order.
           items:
             $ref: '#/components/schemas/TestCaseReorderItem'
     TestCaseReorderItem:
@@ -29711,10 +29999,10 @@ components:
       properties:
         input_data:
           type: string
-          description: Raw text written to the input file; empty leaves the file untouched.
+          description: Raw text written to the input file; an empty string empties it, a missing field leaves it untouched.
         output_data:
           type: string
-          description: Raw text written to the output file; empty leaves the file untouched.
+          description: Raw text written to the output file; an empty string empties it, a missing field leaves it untouched.
         order:
           type: integer
           nullable: true
@@ -29938,6 +30226,10 @@ components:
     ContestProblemInfo:
       type: object
       properties:
+        locked:
+          type: string
+          description: Why nobody can submit to the problem; absent when they can.
+          enum: [tests, languages]
         id:
           type: integer
           description: ContestProblem row id.
@@ -30389,91 +30681,6 @@ components:
           maxLength: 100
         description:
           type: string
-    LanguageLimit:
-      type: object
-      description: 'Language limit row (Go type models.LanguageLimit, table judge_languagelimit), returned directly by the
-        language-limit endpoints. The struct carries no `json` tags, so Gin serializes the Go field names verbatim: the keys
-        are PascalCase, not snake_case.'
-      properties:
-        ID:
-          type: integer
-          format: int64
-        ProblemID:
-          type: integer
-          format: int64
-        LanguageID:
-          type: integer
-          format: int64
-        TimeLimit:
-          type: number
-          description: Seconds.
-        MemoryLimit:
-          type: integer
-          description: KB.
-        Problem:
-          type: object
-          description: GORM association models.Problem, serialized by the Go struct; not expanded here.
-          additionalProperties: true
-        language:
-          type: object
-          description: GORM association models.Language, serialized by the Go struct; not expanded here.
-          additionalProperties: true
-    LanguageLimitItem:
-      type: object
-      description: Slim language-limit row built by newLanguageLimitItem (Go type languageLimitItem).
-      properties:
-        id:
-          type: integer
-          format: int64
-        problem_id:
-          type: integer
-          format: int64
-        problem_code:
-          type: string
-        problem_name:
-          type: string
-        language_id:
-          type: integer
-          format: int64
-        language_key:
-          type: string
-        language_name:
-          type: string
-        time_limit:
-          type: number
-        memory_limit:
-          type: integer
-    AdminLanguageLimitCreateRequest:
-      type: object
-      required:
-      - problem_id
-      - language_id
-      - time_limit
-      - memory_limit
-      properties:
-        problem_id:
-          type: integer
-          format: int64
-          description: binding:"required"
-        language_id:
-          type: integer
-          format: int64
-          description: binding:"required"
-        time_limit:
-          type: number
-          description: binding:"required"
-        memory_limit:
-          type: integer
-          description: binding:"required"
-    AdminLanguageLimitUpdateRequest:
-      type: object
-      properties:
-        time_limit:
-          type: number
-          description: Ignored when <= 0.
-        memory_limit:
-          type: integer
-          description: Ignored when <= 0.
     AdminSolutionListItem:
       type: object
       description: One row of the admin editorial list; the Go identifier is the local type Item in AdminSolutionList.
@@ -30760,6 +30967,247 @@ components:
           description: Optional extra detail some handlers add next to "error".
       required:
       - error
+    ProblemSolutionInput:
+      type: object
+      required: [language_id, source]
+      properties:
+        is_main:
+          type: boolean
+          description: The sample code, which is expected to be accepted; otherwise a check code. Only when it is added.
+        name:
+          type: string
+          maxLength: 60
+          description: Needed for a check code, ignored for the sample code.
+        language_id:
+          type: integer
+          description: One that the problem allows and that takes text.
+        source:
+          type: string
+          description: At most 65536 bytes.
+        expected:
+          type: string
+          enum: [AC, WA, TLE]
+          description: For a check code. WA is any wrong result other than too slow, TLE at least one test over the time limit.
+        version:
+          type: integer
+          description: For a change, the version that the editor saw.
+    ProblemSolutionList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProblemSolution'
+        languages:
+          type: array
+          description: What a code can be in, the allowed languages that take text.
+          items:
+            type: object
+            properties:
+              id:
+                type: integer
+              key:
+                type: string
+              name:
+                type: string
+    ProblemSolution:
+      type: object
+      properties:
+        id:
+          type: integer
+        is_main:
+          type: boolean
+        name:
+          type: string
+        language:
+          type: object
+          properties:
+            id:
+              type: integer
+            key:
+              type: string
+            name:
+              type: string
+        source:
+          type: string
+        expected:
+          type: string
+          enum: [AC, WA, TLE]
+        version:
+          type: integer
+        state:
+          $ref: '#/components/schemas/SolutionState'
+        time_limit:
+          type: number
+          description: Seconds, of its language in this problem.
+        memory_limit:
+          type: integer
+          description: KB.
+        run:
+          type: object
+          nullable: true
+          description: Its last run, null when it was never run.
+          properties:
+            status:
+              type: string
+              description: QU, P or G while it runs, then D, CE, IE or AB.
+            result:
+              type: string
+              description: The worst result of a test, or how the run ended; empty while it runs.
+            slowest:
+              type: number
+              description: Seconds.
+            slowest_case:
+              type: integer
+            memory:
+              type: number
+              description: KB.
+            first_failed:
+              type: integer
+              description: 0 when no test failed.
+            passed:
+              type: integer
+            total:
+              type: integer
+              description: Tests judged so far.
+            error:
+              type: string
+              description: What the compiler or the judge said.
+            finished_at:
+              type: string
+              format: date-time
+              nullable: true
+            cases:
+              type: array
+              items:
+                type: object
+                properties:
+                  case:
+                    type: integer
+                  batch:
+                    type: integer
+                    nullable: true
+                  status:
+                    type: string
+                  time:
+                    type: number
+                  memory:
+                    type: number
+                  feedback:
+                    type: string
+    SolutionState:
+      type: string
+      enum: [none, language, new, running, outdated, failed, ok, '']
+      description: 'How a code of the setters stands, the first that fits: there is no sample code, its language is not allowed,
+        it was never run, it runs, the code or the tests or limits changed since, it did not do what was expected, or it did.
+        Empty for the sample code of a problem whose languages all take files, which needs none.'
+    ProblemRefusal:
+      allOf:
+      - $ref: '#/components/schemas/ErrorResponse'
+      - type: object
+        properties:
+          code:
+            type: string
+            description: 'Why: code_invalid, code_taken, code_files, code_judging, code_prefix, name_long, statement_missing,
+              not_ready, points, time_limit, memory_limit, limits_capped, language_limit, pdf_url, source_long, og_image_long,
+              public_denied or organization_private, or what an operation lists. Missing for other errors.'
+          field:
+            type: string
+            description: The field of the request that it is about, where there is one.
+          missing:
+            type: array
+            description: With not_ready, what the problem needs before it can be public.
+            items:
+              $ref: '#/components/schemas/ProblemMissing'
+          language_id:
+            type: integer
+            description: With language_limit, the language that it is about.
+    ProblemExample:
+      type: object
+      properties:
+        input:
+          type: string
+        output:
+          type: string
+    ProblemCheck:
+      type: object
+      required: [missing, remarks, checked, skipped]
+      properties:
+        missing:
+          type: array
+          description: What keeps the problem from being public.
+          items:
+            $ref: '#/components/schemas/ProblemMissing'
+        remarks:
+          type: array
+          description: Worth a look; none of it keeps the problem from being public.
+          items:
+            type: object
+            required: [code]
+            properties:
+              code:
+                type: string
+                enum: [sample, check_code, time_limit, examples, same_input, empty_tests, points]
+              state:
+                type: string
+                description: How a code stands; for sample, and for check_code without a current result.
+              name:
+                type: string
+                description: Of the check code.
+              expected:
+                type: string
+              result:
+                type: string
+              slowest:
+                type: number
+                description: Seconds the sample code needed at most.
+              limit:
+                type: number
+                description: Its time limit in seconds.
+              propose:
+                type: number
+                description: A time limit that leaves room, three times the slowest.
+              language:
+                type: integer
+                description: The language whose own limit it is; absent for the limit of the problem.
+              examples:
+                type: array
+                description: Numbers of the examples, from 1.
+                items:
+                  type: integer
+              tests:
+                type: array
+                description: Names of the input files.
+                items:
+                  type: string
+              points:
+                type: number
+        checked:
+          type: array
+          description: Codes of remarks that were looked for and not found.
+          items:
+            type: string
+        skipped:
+          type: array
+          description: Codes of remarks that could not be looked for.
+          items:
+            type: string
+    ProblemMissing:
+      type: string
+      enum: [statement, languages, tests]
+    ProblemLanguageLimit:
+      type: object
+      properties:
+        language_id:
+          type: integer
+        time_limit:
+          type: number
+          nullable: true
+          description: Seconds. Null for both numbers removes the own limits of the language.
+        memory_limit:
+          type: integer
+          nullable: true
+          description: KB.
     LessonLink:
       type: object
       required:
@@ -35696,6 +36144,27 @@ components:
         is_public:
           type: boolean
           description: False while only editors and testers see it.
+        sample:
+          description: For editors only, how the sample code stands; empty for everybody else.
+          allOf:
+          - $ref: '#/components/schemas/SolutionState'
+        locked:
+          type: string
+          enum: ['', tests, languages]
+          description: Why nobody can submit; empty when submitting is open.
+        language_limits:
+          type: array
+          description: The allowed languages with limits of their own.
+          items:
+            type: object
+            properties:
+              language:
+                type: string
+                description: Its key.
+              time_limit:
+                type: number
+              memory_limit:
+                type: integer
         can_edit:
           type: boolean
           description: '`auth.CanEditProblem` — superuser, or an author/curator, or `judge.edit_all_problem`, or `judge.edit_public_problem`
@@ -40340,18 +40809,22 @@ components:
       required:
       - code
       - name
-      - description
       - points
       - time_limit
       - memory_limit
       properties:
         code:
           type: string
-          description: Problem code; must not already exist (400 on a duplicate).
+          description: At most 28 letters, digits or _; must not already exist (400 on a duplicate).
         name:
           type: string
+          description: At most 100 characters.
         description:
           type: string
+          description: May be empty with a pdf_url or pdf_later.
+        pdf_later:
+          type: boolean
+          description: The statement is a PDF that is uploaded next.
         points:
           type: number
           format: double

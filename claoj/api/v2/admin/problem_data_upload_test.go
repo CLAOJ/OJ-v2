@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/CLAOJ/claoj/config"
@@ -550,4 +551,110 @@ func TestDeletedWith(t *testing.T) {
 		from, to := deletedWith(rows, tc.at)
 		require.Equal(t, []int{tc.from, tc.to}, []int{from, to}, "%s at %d", tc.rows, tc.at)
 	}
+}
+
+// A test may have an empty input or output, and a saved "" empties a file.
+func TestAdminProblemData_EmptyFiles(t *testing.T) {
+	r := setupUploadTest(t)
+	r.PATCH("/problem/:code/data/testcase/:id", AdminProblemDataTestCaseUpdate)
+	r.GET("/problem/:code/data/testcase/:id/content", AdminProblemDataTestCaseContent)
+	root, _ := filepath.Abs("problems")
+	oldRoot := config.C.App.ProblemDataRoot
+	config.C.App.ProblemDataRoot = root
+	t.Cleanup(func() { config.C.App.ProblemDataRoot = oldRoot })
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "P1"), 0o755))
+
+	single := func(in, out string) int {
+		return postForm(t, r, map[string]string{"type": "single", "input": in, "output": out}, nil).Code
+	}
+	require.Equal(t, http.StatusBadRequest, single("", ""))
+	require.Equal(t, http.StatusOK, single("", "1"))
+	require.Equal(t, http.StatusOK, single("2", ""))
+	require.Equal(t, http.StatusOK, single("\n", " "), "line breaks and spaces are content")
+
+	content := func() string {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/problem/P1/data/testcase/1/content", nil))
+		return w.Body.String()
+	}
+	patch := func(body string) {
+		t.Helper()
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(http.MethodPatch, "/problem/P1/data/testcase/1", strings.NewReader(body)))
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+		require.Contains(t, w.Body.String(), `"judge_synced":true`)
+	}
+	patch(`{"input_data":"5"}`)
+	require.Contains(t, content(), `"input_data":"5","order":1,"output_data":"1"`, "a missing field leaves the file")
+	patch(`{"output_data":""}`)
+	require.Contains(t, content(), `"input_data":"5","order":1,"output_data":""`)
+}
+
+func TestAdminProblemDataReorder(t *testing.T) {
+	r := setupUploadTest(t)
+	r.PATCH("/problem/:code/data/reorder", AdminProblemDataReorder)
+	root, _ := filepath.Abs("problems")
+	oldRoot := config.C.App.ProblemDataRoot
+	config.C.App.ProblemDataRoot = root
+	t.Cleanup(func() { config.C.App.ProblemDataRoot = oldRoot })
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "P1"), 0o755))
+	for range 3 { // ids 1-3, 4-6, 7-9
+		w := postForm(t, r, map[string]string{"type": "batch", "subtask_points": "5"}, map[string][]byte{"a.in": []byte("1"), "a.out": []byte("1")})
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	}
+	require.Equal(t, http.StatusOK, postForm(t, r, map[string]string{"type": "single", "input": "1", "output": "1"}, nil).Code) // 10
+	require.NoError(t, db.DB.Model(&models.ProblemTestCase{}).Where("id = ?", 7).Update("batch_dependencies", "1").Error)
+
+	rows := func() (out []models.ProblemTestCase) {
+		require.NoError(t, db.DB.Order("`order`").Find(&out).Error)
+		return out
+	}
+	ids := func() (out []uint) {
+		for _, row := range rows() {
+			out = append(out, row.ID)
+		}
+		return out
+	}
+	reorder := func(ids ...uint) *httptest.ResponseRecorder {
+		parts := make([]string, len(ids))
+		for i, id := range ids {
+			parts[i] = fmt.Sprintf(`{"id":%d,"order":%d}`, id, i+1)
+		}
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(http.MethodPatch, "/problem/P1/data/reorder", strings.NewReader(`{"test_cases":[`+strings.Join(parts, ",")+`]}`)))
+		return w
+	}
+
+	// The second subtask goes first, and the loose test between the others.
+	w := reorder(4, 5, 6, 1, 2, 3, 10, 7, 8, 9)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.Contains(t, w.Body.String(), `"judge_synced":true`)
+	require.Equal(t, []uint{4, 5, 6, 1, 2, 3, 10, 7, 8, 9}, ids())
+	require.Equal(t, "2", rows()[7].BatchDependencies, "the same subtask as before")
+	raw, err := os.ReadFile(filepath.Join(root, "P1", "init.yml"))
+	require.NoError(t, err)
+	require.Contains(t, string(raw), "dependencies")
+
+	for name, c := range map[string]struct {
+		code string
+		ids  []uint
+	}{
+		"before what it needs":  {"dependency_order", []uint{7, 8, 9, 4, 5, 6, 1, 2, 3, 10}},
+		"a test left out":       {"tests_changed", []uint{4, 5, 6, 1, 2, 3, 7, 8, 9}},
+		"a test that is gone":   {"tests_changed", []uint{4, 5, 6, 1, 2, 3, 99, 7, 8, 9}},
+		"a test twice":          {"tests_changed", []uint{4, 5, 6, 1, 2, 3, 10, 7, 8, 9, 9}},
+		"a start without tests": {"subtask_order", []uint{5, 4, 6, 1, 2, 3, 10, 7, 8, 9}},
+	} {
+		w := reorder(c.ids...)
+		require.Equal(t, http.StatusConflict, w.Code, name)
+		require.Contains(t, w.Body.String(), c.code, name)
+		require.Equal(t, []uint{4, 5, 6, 1, 2, 3, 10, 7, 8, 9}, ids(), name)
+	}
+
+	// The last subtask has no end row: a loose test after it would be in it.
+	require.NoError(t, db.DB.Delete(&models.ProblemTestCase{}, 9).Error)
+	w = reorder(4, 5, 6, 1, 2, 3, 7, 8, 10)
+	require.Equal(t, http.StatusConflict, w.Code)
+	require.Contains(t, w.Body.String(), "subtask_order")
+	require.Equal(t, http.StatusOK, reorder(10, 4, 5, 6, 1, 2, 3, 7, 8).Code)
 }

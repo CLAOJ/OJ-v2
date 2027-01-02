@@ -1,8 +1,9 @@
 import { createElement } from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import ProblemDataPage from '@/app/[locale]/admin/problems/[code]/data/page';
-import { adminProblemDataApi, adminProblemApi } from '@/lib/adminApi';
+import { TestsPart } from '@/components/admin/problem-steps/TestsPart';
+import type { AdminProblemDetail } from '@/types';
+import { adminProblemApi, adminProblemDataApi } from '@/lib/adminApi';
 
 jest.mock('next-intl', () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports -- JSON, loaded lazily inside the mock factory
@@ -24,7 +25,6 @@ jest.mock('next-intl', () => {
     return { useTranslations, useLocale: () => 'en', NextIntlClientProvider: ({ children }: any) => children };
 });
 jest.mock('@/navigation', () => ({ Link: ({ href, children, ...rest }: any) => createElement('a', { href, ...rest }, children) }));
-jest.mock('next/navigation', () => ({ useParams: () => ({ code: 'aplusb' }), useRouter: () => ({ push: jest.fn() }) }));
 jest.mock('@/lib/adminApi', () => ({
     adminProblemDataApi: {
         detail: jest.fn(),
@@ -33,16 +33,21 @@ jest.mock('@/lib/adminApi', () => ({
         upload: jest.fn(),
         deleteTestCase: jest.fn(),
         sync: jest.fn(),
+        reorder: jest.fn(),
     },
-    adminProblemApi: { detail: jest.fn() },
+    adminProblemApi: { detail: jest.fn(), update: jest.fn() },
 }));
-jest.mock('@/components/admin/problem-data', () => ({ FilesTab: () => null, ConfigTab: () => null, PdfTab: () => null }));
-jest.mock('@/components/admin/CloneProblemModal', () => ({ CloneProblemButton: () => null }));
+jest.mock('@/components/admin/problem-data', () => ({
+    ...jest.requireActual('@/components/admin/problem-data/DropZone'),
+    ...jest.requireActual('@/components/admin/problem-data/ReorderTests'),
+    FilesTab: () => null, ConfigTab: () => null, PdfTab: () => null,
+}));
 jest.mock('sonner', () => ({
     toast: { success: jest.fn(), error: jest.fn(), loading: jest.fn(), dismiss: jest.fn() },
 }));
 
 const mockConfirm = jest.fn();
+const problem = { code: 'aplusb', is_public: false, is_manually_managed: false } as AdminProblemDetail;
 jest.mock('@/components/providers/ConfirmProvider', () => ({ useConfirm: () => mockConfirm }));
 
 const api = adminProblemDataApi as jest.Mocked<typeof adminProblemDataApi>;
@@ -52,17 +57,16 @@ const testCases = [
     { id: 6, order: 2, input_file: '2.in', output_file: '2.out', type: 'C' },
 ];
 
-function renderPage(data: object = { test_cases: testCases }) {
+function renderPage(data: object = { test_cases: testCases }, shown = problem) {
     api.detail.mockResolvedValue({ data } as any);
-    (adminProblemApi.detail as jest.Mock).mockResolvedValue({ data: { code: 'aplusb', name: 'A+B' } });
     api.upload.mockResolvedValue({ data: { success: true } } as any);
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    return render(<QueryClientProvider client={qc}><ProblemDataPage /></QueryClientProvider>);
+    return render(<QueryClientProvider client={qc}><TestsPart problem={shown} canManageByHand /></QueryClientProvider>);
 }
 
 // jsdom keeps `value` empty once `files` is faked, so a setter records the reset.
 function fileInput() {
-    const input = document.getElementById('batch-upload') as HTMLInputElement;
+    const input = document.querySelector('input[type=file]') as HTMLInputElement;
     const file = new File(['1 2'], 'test.zip', { type: 'application/zip' });
     Object.defineProperty(input, 'files', { value: [file], configurable: true });
     const resetValue = jest.fn();
@@ -112,6 +116,19 @@ describe('admin problem-data batch upload', () => {
         expect(formData.get('subtask_points')).toBeNull();
     });
 
+    it.each([
+        ['does not ask when the problem has no tests', [], ['tests'], 0],
+        ['asks when somebody else added tests meanwhile', testCases, ['tests'], 1],
+        ['asks when judges have tests that the list does not show', [], [], 1],
+    ])('%s', async (_, now, missing, asked) => {
+        renderPage({ test_cases: [] }, { ...problem, missing } as AdminProblemDetail);
+        const { input } = await pickBatchFiles();
+        api.detail.mockResolvedValue({ data: { test_cases: now } } as any);
+        fireEvent.change(input);
+        await waitFor(() => expect(asked ? mockConfirm : api.upload).toHaveBeenCalledTimes(1));
+        expect(asked ? api.upload : mockConfirm).not.toHaveBeenCalled();
+    });
+
     it('does not ask for a subtask upload (points set), which only appends', async () => {
         renderPage();
         fireEvent.click(await screen.findByRole('button', { name: /Batch Upload/ }));
@@ -159,4 +176,75 @@ describe('tests the judges did not get', () => {
         renderPage({ judge_error: 'batch 1 is empty', test_cases: testCases });
         expect(await screen.findByRole('alert')).toHaveTextContent('batch 1 is empty');
     });
+});
+
+describe('the order of tests', () => {
+    beforeEach(() => jest.clearAllMocks());
+    const reverse = async () => {
+        renderPage();
+        fireEvent.click(await screen.findByRole('button', { name: 'Reorder' }));
+        fireEvent.click(screen.getByRole('button', { name: /^Move 1\.in .* down$/ }));
+        fireEvent.click(screen.getByRole('button', { name: 'Save order' }));
+        await waitFor(() => expect(api.reorder).toHaveBeenCalledWith('aplusb', { test_cases: [{ id: 6, order: 1 }, { id: 5, order: 2 }] }));
+    };
+
+    it('is saved as a whole, then the list shows again', async () => {
+        api.reorder.mockResolvedValue({ data: { judge_synced: true } } as any);
+        await reverse();
+        expect(await screen.findByRole('button', { name: 'Reorder' })).toBeInTheDocument();
+    });
+
+    it('stays on the page with the reason when it is refused', async () => {
+        api.reorder.mockRejectedValue({ response: { data: { code: 'dependency_order', error: 'x' } } });
+        await reverse();
+        expect(await screen.findByRole('alert')).toHaveTextContent('Move it down');
+        expect(screen.getByRole('button', { name: 'Save order' })).toBeEnabled();
+        fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('is not offered for a single test', async () => {
+        renderPage({ test_cases: testCases.slice(0, 1) });
+        await screen.findByRole('button', { name: 'Delete 1' });
+        expect(screen.queryByRole('button', { name: 'Reorder' })).not.toBeInTheDocument();
+    });
+});
+
+describe('the last test', () => {
+    const one = { test_cases: [{ id: 5, order: 1, input_file: '1.in', output_file: '1.out', type: 'C' }] };
+    it.each([
+        ['of a public problem', { is_public: true }, one, 'nobody can submit'],
+        ['of a hidden problem', {}, one, 'Delete this test'],
+        ['but one of a public problem', { is_public: true }, { test_cases: testCases }, 'Delete this test'],
+    ])('%s is asked about in its own words', async (_, more, data, words) => {
+        jest.clearAllMocks();
+        mockConfirm.mockResolvedValue(false);
+        renderPage(data, { ...problem, ...more });
+        fireEvent.click(await screen.findByRole('button', { name: 'Delete 1' }));
+        await waitFor(() => expect(mockConfirm).toHaveBeenCalledWith(expect.stringContaining(words), { variant: 'danger' }));
+        expect(api.deleteTestCase).not.toHaveBeenCalled();
+    });
+});
+
+it('takes a test with an empty input, but not one without both', async () => {
+    jest.clearAllMocks();
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: /Single/ }));
+    const boxes = await screen.findAllByRole('textbox');
+    const add = screen.getAllByRole('button', { name: /Upload Test Case/ }).pop()!;
+    fireEvent.click(add);
+    expect(api.upload).not.toHaveBeenCalled();
+    fireEvent.change(boxes[1], { target: { value: '0' } });
+    fireEvent.click(add);
+    await waitFor(() => expect(api.upload).toHaveBeenCalledTimes(1));
+});
+
+it('asks before the end of hand judging locks a public problem', async () => {
+    jest.clearAllMocks();
+    mockConfirm.mockResolvedValue(false);
+    renderPage({ test_cases: [] }, { ...problem, is_public: true, is_manually_managed: true });
+    fireEvent.click(await screen.findByText('Manually managed'));
+    fireEvent.click(screen.getByRole('checkbox'));
+    await waitFor(() => expect(mockConfirm).toHaveBeenCalledWith(expect.stringContaining('nobody can submit'), { variant: 'danger' }));
+    expect(adminProblemApi.update).not.toHaveBeenCalled();
 });

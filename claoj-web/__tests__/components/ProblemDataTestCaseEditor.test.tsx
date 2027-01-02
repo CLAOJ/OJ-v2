@@ -1,8 +1,9 @@
 import { createElement } from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import ProblemDataPage from '@/app/[locale]/admin/problems/[code]/data/page';
-import { adminProblemDataApi, adminProblemApi } from '@/lib/adminApi';
+import { TestsPart } from '@/components/admin/problem-steps/TestsPart';
+import type { AdminProblemDetail } from '@/types';
+import { adminProblemDataApi } from '@/lib/adminApi';
 
 jest.mock('next-intl', () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports -- JSON, loaded lazily inside the mock factory
@@ -24,13 +25,13 @@ jest.mock('next-intl', () => {
     return { useTranslations, useLocale: () => 'en', NextIntlClientProvider: ({ children }: any) => children };
 });
 jest.mock('@/navigation', () => ({ Link: ({ href, children, ...rest }: any) => createElement('a', { href, ...rest }, children) }));
-jest.mock('next/navigation', () => ({ useParams: () => ({ code: 'aplusb' }), useRouter: () => ({ push: jest.fn() }) }));
 jest.mock('@/lib/adminApi', () => ({
     adminProblemDataApi: { detail: jest.fn(), getTestCaseContent: jest.fn(), updateTestCase: jest.fn() },
     adminProblemApi: { detail: jest.fn() },
 }));
-jest.mock('@/components/admin/problem-data', () => ({ FilesTab: () => null, ConfigTab: () => null, PdfTab: () => null }));
-jest.mock('@/components/admin/CloneProblemModal', () => ({ CloneProblemButton: () => null }));
+jest.mock('@/components/admin/problem-data', () => ({
+    ...jest.requireActual('@/components/admin/problem-data/DropZone'),
+    ...jest.requireActual('@/components/admin/problem-data/ReorderTests'), FilesTab: () => null, ConfigTab: () => null, PdfTab: () => null }));
 // Each test sets what the discard confirmation answers.
 let mockConfirm: jest.Mock = jest.fn();
 jest.mock('@/components/providers/ConfirmProvider', () => ({ useConfirm: () => mockConfirm }));
@@ -49,15 +50,15 @@ jest.mock('framer-motion', () => {
     };
 });
 
+const problem = { code: 'aplusb', is_public: false, is_manually_managed: false } as AdminProblemDetail;
 const api = adminProblemDataApi as jest.Mocked<typeof adminProblemDataApi>;
 
 function renderPage(content: Record<string, unknown>) {
     api.detail.mockResolvedValue({ data: { test_cases: [{ id: 5, order: 1, input_file: '1.in', output_file: '1.out', type: 'C' }] } } as any);
-    (adminProblemApi.detail as jest.Mock).mockResolvedValue({ data: { code: 'aplusb', name: 'A+B' } });
     api.getTestCaseContent.mockResolvedValue({ data: { id: 5, order: 1, input_data: '1 2', output_data: '3', encoding: 'utf-8', ...content } } as any);
     api.updateTestCase.mockResolvedValue({ data: { success: true } } as any);
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(<QueryClientProvider client={qc}><ProblemDataPage /></QueryClientProvider>);
+    render(<QueryClientProvider client={qc}><TestsPart problem={problem} canManageByHand={false} /></QueryClientProvider>);
 }
 
 async function openInput() {

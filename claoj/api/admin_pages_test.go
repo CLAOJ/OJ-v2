@@ -33,7 +33,7 @@ var pageRoutes = map[string][]string{
 	"classes": {"/admin/classes"}, "organization-requests": {"/admin/organization-requests"}, "tickets": {"/admin/tickets"},
 	"comments": {"/admin/comments"}, "comment-locks": {"/admin/comment-locks"}, "achievements": {"/admin/achievements"},
 	"streak-freezes": {"/admin/streak-freezes"}, "submissions": {"/admin/submissions"}, "judges": {"/admin/judges"},
-	"languages": {"/admin/languages"}, "language-limits": {"/admin/language-limits"},
+	"languages": {"/admin/languages"},
 	"plagiarism": {"/admin/contests /admin/contest/mine/plagiarism"},
 	"stats":      {"/admin/stats/judges"}, "navigation-bars": {"/admin/navigation-bars"}, "flat-pages": {"/admin/flat-pages"},
 	"redirects": {"/admin/redirects"}, "site-theme": {"/admin/site-theme"}, "oauth-apps": {"/admin/oauth-apps"},

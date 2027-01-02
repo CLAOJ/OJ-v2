@@ -8,6 +8,7 @@ import { Loader2, Save, Trash2 } from 'lucide-react';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
 import { adminProblemDataApi } from '@/lib/adminApi';
 import { apiErrorMessage } from '@/lib/apiError';
+import { Fold } from '../problem-steps/Fold';
 
 export interface GradingData {
     checker?: string;
@@ -112,9 +113,9 @@ function GradingForm({ code, data, organizationOnly, onSaved }: ConfigTabProps &
     );
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-4">
             {organizationOnly && <p className="text-sm text-muted-foreground">{t('sandboxOnly')}</p>}
-            <div className="p-6 border rounded-xl space-y-4">
+            <div className="p-4 sm:p-6 border rounded-xl space-y-4">
                 <h3 className="font-semibold text-lg">{t('checkerConfigTitle')}</h3>
                 <div>
                     <label htmlFor="checker-type" className="block text-sm font-medium mb-2">{t('checkerTypeLabel')}</label>
@@ -132,8 +133,7 @@ function GradingForm({ code, data, organizationOnly, onSaved }: ConfigTabProps &
                 </div>
             </div>
 
-            <div className="p-6 border rounded-xl space-y-4">
-                <h3 className="font-semibold text-lg">{t('graderConfigTitle')}</h3>
+            <Fold title={t('graderConfigTitle')} set={data?.grader && data.grader !== 'standard' ? data.grader : undefined}>
                 <div>
                     <label htmlFor="grader-type" className="block text-sm font-medium mb-2">{t('graderTypeLabel')}</label>
                     <select id="grader-type" className={field} value={grader} onChange={(e) => setGrader(e.target.value)}>
@@ -152,10 +152,10 @@ function GradingForm({ code, data, organizationOnly, onSaved }: ConfigTabProps &
                             placeholder='{"lang": "CPP17", "type": "testlib"}' />
                     </div>
                 )}
-            </div>
+            </Fold>
 
             {uploaded.length > 0 && (
-                <div className="p-6 border rounded-xl space-y-2">
+                <div className="p-4 sm:p-6 border rounded-xl space-y-2">
                     <h3 className="font-semibold text-lg">{t('gradingFiles')}</h3>
                     <p className="text-xs text-muted-foreground">{t('gradingFilesHint')}</p>
                     <ul className="divide-y">

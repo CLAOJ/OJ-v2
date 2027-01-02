@@ -5,6 +5,8 @@ import { useMutation } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { Copy } from 'lucide-react';
 import { adminProblemApi } from '@/lib/adminApi';
+import { problemRefusal } from '@/lib/problemRefusal';
+import { FieldError, errorProps } from '@/components/admin/FormErrorList';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { Button } from '@/components/ui/Button';
 import { useRouter } from '@/navigation';
@@ -23,9 +25,9 @@ export function CloneProblemModal({ open, onOpenChange, problemCode, problemName
     const nameFieldId = useId();
     const titleId = useId();
     const t = useTranslations('Admin');
+    const tForm = useTranslations('Admin.problemForm');
     const [newCode, setNewCode] = useState('');
     const [newName, setNewName] = useState('');
-    const [copyData, setCopyData] = useState(false);
     const [copyAuthors, setCopyAuthors] = useState(true);
     const [copySettings, setCopySettings] = useState(true);
 
@@ -33,7 +35,6 @@ export function CloneProblemModal({ open, onOpenChange, problemCode, problemName
         mutationFn: () => adminProblemApi.clone(problemCode, {
             new_code: newCode,
             new_name: newName,
-            copy_data: copyData,
             copy_authors: copyAuthors,
             copy_settings: copySettings,
         }),
@@ -44,11 +45,11 @@ export function CloneProblemModal({ open, onOpenChange, problemCode, problemName
             setNewName('');
             alert(t('problems.cloneSuccess', { name: data.data.new_problem.name, code: data.data.new_problem.code }));
         },
-        onError: (err: unknown) => {
-            const message = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
-            alert(message || t('problems.cloneError'));
-        },
     });
+
+    const refusal = cloneMutation.error ? problemRefusal(cloneMutation.error, tForm, t('problems.cloneError')) : undefined;
+    const codeError = refusal?.field === 'code' ? refusal.message : undefined;
+    const nameError = refusal?.field === 'name' ? refusal.message : undefined;
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -76,12 +77,14 @@ export function CloneProblemModal({ open, onOpenChange, problemCode, problemName
                                 id={codeFieldId}
                                 type="text"
                                 value={newCode}
-                                onChange={(e) => setNewCode(e.target.value)}
+                                onChange={(e) => { setNewCode(e.target.value); cloneMutation.reset(); }}
+                                {...errorProps(codeFieldId, codeError)}
                                 placeholder={t('problems.newCodePlaceholder')}
                                 className="w-full px-4 py-2 rounded-lg bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                                 data-dialog-initial-focus
                                 required
                             />
+                            <FieldError id={codeFieldId} message={codeError} />
                         </div>
 
                         <div>
@@ -90,11 +93,13 @@ export function CloneProblemModal({ open, onOpenChange, problemCode, problemName
                                 id={nameFieldId}
                                 type="text"
                                 value={newName}
-                                onChange={(e) => setNewName(e.target.value)}
+                                onChange={(e) => { setNewName(e.target.value); cloneMutation.reset(); }}
+                                {...errorProps(nameFieldId, nameError)}
                                 placeholder={t('problems.newNamePlaceholder')}
                                 className="w-full px-4 py-2 rounded-lg bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                                 required
                             />
+                            <FieldError id={nameFieldId} message={nameError} />
                         </div>
 
                         <div className="space-y-2">
@@ -117,17 +122,8 @@ export function CloneProblemModal({ open, onOpenChange, problemCode, problemName
                                 />
                                 <span className="text-sm">{t('problems.copySettingsLabel')}</span>
                             </label>
-
-                            <label className="flex min-h-10 items-center gap-2 cursor-pointer sm:min-h-0">
-                                <input
-                                    type="checkbox"
-                                    checked={copyData}
-                                    onChange={(e) => setCopyData(e.target.checked)}
-                                    className="rounded"
-                                />
-                                <span className="text-sm">{t('problems.copyDataLabel')}</span>
-                            </label>
                         </div>
+                        {refusal && !refusal.field && <p role="alert" className="text-sm text-destructive">{refusal.message}</p>}
                     </div>
                 </DialogContent>
 

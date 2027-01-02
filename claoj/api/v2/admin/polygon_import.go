@@ -18,6 +18,7 @@ import (
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/polygon"
 	"github.com/CLAOJ/claoj/problemdata"
+	"github.com/CLAOJ/claoj/service/solution"
 	"gorm.io/gorm"
 )
 
@@ -32,7 +33,6 @@ type importOptions struct {
 
 const (
 	maxProblemName = 100      // judge_problem.name
-	maxNameBytes   = 200      // SanitizeTitle cuts there, even inside a character
 	maxExampleFile = 64 << 10 // longer examples are of no use on a page
 	maxCustomFile  = 100      // judge_problemdata.custom_checker and custom_grader
 	testlibArgs    = `{"type":"testlib","lang":"CPP17"}`
@@ -42,17 +42,25 @@ const (
 var maxWholeFile = int64(8) << 20
 
 // importPolygon makes one hidden problem out of the package unpacked into dir, or
-// nothing.
-func importPolygon(ctx context.Context, dir string, pkg *polygon.Package, opt importOptions) error {
+// nothing. The notes are what the setter still has to look at.
+func importPolygon(ctx context.Context, dir string, pkg *polygon.Package, opt importOptions) ([]polygon.Message, error) {
 	draft := ProblemDraft{Code: opt.Code, Name: opt.Name, Points: opt.Points, GroupID: opt.GroupID,
 		AllowedLangIDs: opt.AllowedLangIDs, AuthorIDs: []uint{opt.AuthorID}}
 	closeStatement, err := draft.fromPackage(dir, pkg)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer closeStatement()
+	_, planned, err := pkg.Subtasks()
+	if err != nil {
+		return nil, err
+	}
+	notes := append(append([]polygon.Message{}, pkg.Notes...), planned...)
+	if draft.sampleNote != nil {
+		notes = append(notes, *draft.sampleNote)
+	}
 	_, err = draft.Create(ctx)
-	return err
+	return notes, err
 }
 
 // FromPackage fills the draft in from the zipped package, and names it after the
@@ -117,12 +125,56 @@ func (d *ProblemDraft) fromPackage(dir string, pkg *polygon.Package) (closeState
 	if pdf != nil {
 		closeStatement = func() { pdf.Close() }
 	}
+	if d.sample, d.sampleNote, err = mainSolution(dir, pkg, d.AllowedLangIDs); err != nil {
+		closeStatement()
+		return nil, err
+	}
 	d.Partial = len(subtasks) > 1
 	d.TimeLimit = float64(pkg.TimeLimitMS) / 1000
 	d.MemoryLimit = uint((pkg.MemoryLimitBytes + 1023) / 1024)
 	d.saveTests = func(p models.Problem) error { return saveImportedTests(p, dir, pkg, subtasks, d.grading) }
 	d.savePrograms = func() error { return savePrograms(d.Code, dir, pkg) }
 	return closeStatement, nil
+}
+
+// mainSolution is the author's solution of the package as the sample code, or a note on
+// why it cannot be.
+func mainSolution(dir string, pkg *polygon.Package, languageIDs []uint) (*solution.Input, *polygon.Message, error) {
+	left := func(why string) (*solution.Input, *polygon.Message, error) {
+		note := polygon.SolutionLeftOut(why, pkg.Solution)
+		return nil, &note, nil
+	}
+	if pkg.Solution == nil {
+		return left(polygon.NoSolution)
+	}
+	var languages []models.Language
+	if err := db.DB.Select("id", "key").Where("id IN ? AND file_only = ?", languageIDs, false).Find(&languages).Error; err != nil {
+		return nil, nil, err
+	}
+	ids, keys := map[string]uint{}, []string{}
+	for _, l := range languages {
+		ids[l.Key] = l.ID
+		keys = append(keys, l.Key)
+	}
+	key := pkg.Solution.Language(keys)
+	if key == "" {
+		return left(polygon.SolutionLanguage)
+	}
+	file := filepath.Join(dir, filepath.FromSlash(pkg.Solution.Path))
+	if info, err := os.Stat(file); err != nil {
+		return nil, nil, err
+	} else if info.Size() > solution.MaxSource {
+		return left(polygon.SolutionSource)
+	}
+	source, err := os.ReadFile(file)
+	if err != nil {
+		return nil, nil, err
+	}
+	text := strings.ReplaceAll(strings.TrimPrefix(string(source), "\ufeff"), "\r\n", "\n")
+	if !utf8.ValidString(text) || strings.ContainsRune(text, 0) || strings.TrimSpace(text) == "" {
+		return left(polygon.SolutionSource)
+	}
+	return &solution.Input{IsMain: true, LanguageID: ids[key], Source: text}, nil, nil
 }
 
 // packageGrading is what the judge runs. An interactor decides the verdict alone,

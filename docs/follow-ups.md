@@ -205,3 +205,22 @@ Not done:
   private one. Leaving a name out would drop that organization when the form is saved.
 - A public problem or contest that a private organization shares stays public. If the other organization is
   dissolved later, nothing closes it; turning the setting off and on again does.
+
+## Making a problem step by step (spec 018)
+
+To do at release, in this order:
+
+- Deploy the API first (it creates `problem_solution`, `problem_solution_run` and
+  `problem_solution_run_case`), then the web app. The judges need no change: they ask the API for their
+  queues, and `judge-run` is the last of them.
+- Update the API description that claoj-mcp holds. Gone are `/admin/language-limits` and
+  `/admin/language-limit…` (own limits are now `language_limits` of a problem) and `copy_data` of a clone;
+  new are `/admin/problem/{code}/solutions…`, `/check` and `/data/examples`; making a problem public can
+  answer 409 `not_ready`.
+
+Not done:
+
+- `judge-run` is read last, but a run that has started keeps its judge until it ends, and "run all" starts
+  up to six. If setters keep contestants waiting, start the next run of a problem when the last one ends.
+- The filter "no confirmed sample" reads every test result of the sample codes (`SampleStates` in
+  `claoj/service/solution/solution.go`): about 0.3 s for 2,000 problems. Store the result with the run then.

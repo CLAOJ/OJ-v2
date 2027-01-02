@@ -75,6 +75,12 @@ export interface ProblemDetail extends Problem {
     /** The viewer may edit this problem (v1 Problem.is_editable_by). */
     can_edit?: boolean;
     is_public?: boolean;
+    /** Why nobody can submit to it; empty when they can. */
+    locked?: '' | 'tests' | 'languages';
+    /** For its editors, how the sample code did; empty for others and when it needs none. */
+    sample?: SampleState | '';
+    /** The languages that do not follow the limits above; memory in KB. */
+    language_limits?: { language: string; time_limit: number; memory_limit: number }[];
     /** The viewer has at least one ticket on this problem (see /tickets?problem=). */
     has_tickets?: boolean;
     /** Input/output file names when the judge uses file I/O; null for standard I/O. */
@@ -790,6 +796,9 @@ export type TestcaseVisibilityMode = 'A' | 'C' | 'O';
 /** v1 Contest.SCOREBOARD_VISIBILITY codes, see judge/models/contest.py. */
 export type ScoreboardVisibility = 'V' | 'C' | 'P';
 
+/** What a problem can lack before it can be public. */
+export type Missing = 'statement' | 'languages' | 'tests';
+
 export interface AdminProblemDetail {
     id: number;
     code: string;
@@ -828,9 +837,30 @@ export interface AdminProblemDetail {
     draft_only?: boolean;
     /** The viewer edits it for its organization. */
     organization_only?: boolean;
+    /** What it needs before it can be public. */
+    missing?: Missing[];
+    /** The viewer may make it public. */
+    can_publish?: boolean;
+    /** Solvers can be kept from it again; not by everyone who may edit it. */
+    can_hide?: boolean;
+    language_limits?: ProblemLanguageLimit[];
+    /** How its sample code did; empty when it needs none. */
+    sample?: SampleState | '';
 }
 
+/** The own limits of a language, memory in KB. Both null: none (any more). */
+export interface ProblemLanguageLimit {
+    language_id: number;
+    time_limit: number | null;
+    memory_limit: number | null;
+}
+
+/** The state of a code that a setter keeps with a problem (claoj/service/solution). */
+export type SampleState = 'none' | 'language' | 'new' | 'running' | 'outdated' | 'failed' | 'ok';
+
 export interface AdminProblemUpdateRequest {
+    /** Only the languages whose own limits change. */
+    language_limits?: ProblemLanguageLimit[];
     code?: string;
     name?: string;
     description?: string;
@@ -884,6 +914,8 @@ export interface AdminContestProblemRow {
     order: number;
     /** null = no limit. */
     max_submissions: number | null;
+    /** Why nobody can submit to it. */
+    locked?: 'tests' | 'languages';
 }
 
 export interface AdminContestDetail {
@@ -1035,6 +1067,7 @@ export interface AdminProblem {
     pdf_url: string;
     date: string | null;
     authors: UserRef[];
+    missing?: Missing[];
 }
 
 export interface AdminJudge {
@@ -1331,6 +1364,8 @@ export interface AdminContestCreateRequest {
 
 export interface AdminProblemCreateRequest {
     code: string;
+    /** The statement is a PDF that is uploaded next: the description may be empty. */
+    pdf_later?: boolean;
     name: string;
     description: string;
     points: number;
@@ -2268,38 +2303,6 @@ export interface AdminRedirectUpdateRequest {
 }
 
 export type AdminRedirectListResponse = AdminListResponse<AdminRedirect>;
-
-// ============================================================
-// ADMIN LANGUAGE LIMIT TYPES (Task #35)
-// ============================================================
-
-export interface LanguageLimit {
-    id: number;
-    problem_id: number;
-    problem_code: string;
-    problem_name: string;
-    language_id: number;
-    language_key: string;
-    language_name: string;
-    time_limit: number;
-    memory_limit: number;
-}
-
-export type AdminLanguageLimit = LanguageLimit;
-
-export interface AdminLanguageLimitCreateRequest {
-    problem_id: number;
-    language_id: number;
-    time_limit: number;
-    memory_limit: number;
-}
-
-export interface AdminLanguageLimitUpdateRequest {
-    time_limit?: number;
-    memory_limit?: number;
-}
-
-export type AdminLanguageLimitListResponse = AdminListResponse<AdminLanguageLimit>;
 
 // ============================================================
 // PERFORMANCE POINTS BREAKDOWN TYPES (Task #42)

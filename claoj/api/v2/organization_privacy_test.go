@@ -353,7 +353,7 @@ func TestExamOrganizationPrivacy_StaysPrivate(t *testing.T) {
 	}
 	fx.do(t, "admin", http.MethodPatch, "/admin/problem/a1", obj{"name": "Tên mới"}, http.StatusOK)
 	fx.do(t, "admin", http.MethodPatch, "/admin/problem/a2", obj{"is_public": false}, http.StatusOK)
-	fx.do(t, "admin", http.MethodPatch, "/admin/problem/a2", obj{"is_public": true}, http.StatusOK) // not its alone
+	fx.do(t, "admin", http.MethodPatch, "/admin/problem/a2", obj{"is_public": true, "description": "x", "allowed_lang_ids": []uint{1}}, http.StatusOK) // not its alone
 	fx.do(t, "admin", http.MethodPatch, "/admin/contest/over", obj{"is_visible": false}, http.StatusOK)
 	fx.do(t, "admin", http.MethodPatch, "/admin/contest/over", obj{"is_visible": true}, http.StatusOK)
 	require.Equal(t, obj{"problems": 1.0, "contests": 0.0}, fx.do(t, "publisher", http.MethodGet, "/organization/1/privacy", nil, http.StatusOK)["reopening"])
@@ -436,7 +436,7 @@ func TestExamOrganizationPrivacy_PointsStay(t *testing.T) {
 
 	// Hidden for a while, to correct its tests: the setting does not open it any more, the points stay.
 	fx.do(t, "admin", http.MethodPatch, "/admin/problem/a1", obj{"is_public": false}, http.StatusOK)
-	fx.do(t, "admin", http.MethodPatch, "/admin/problem/a1", obj{"is_public": true}, http.StatusOK)
+	fx.do(t, "admin", http.MethodPatch, "/admin/problem/a1", obj{"is_public": true, "description": "x", "allowed_lang_ids": []uint{1}}, http.StatusOK)
 	require.Equal(t, before, points("student"))
 	fx.privacy(t, "publisher", obj{"is_private": false}, http.StatusOK)
 	fx.do(t, "student", http.MethodGet, "/problem/a1", nil, http.StatusNotFound)

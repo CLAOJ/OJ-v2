@@ -93,7 +93,8 @@ func TestAdminSubmissionDetail_EditOwnProblemScope(t *testing.T) {
 func TestAdminProblemUpdate_PrivilegedFieldsNeedPerms(t *testing.T) {
 	setupAdminSubmissionDB(t)
 	f := seedAdminSubmission(t)
-	body := `{"is_public":true,"is_manually_managed":true,"is_full_markup":true,"is_organization_private":true}`
+	require.NoError(t, db.DB.Model(&f.problem).Update("description", "x").Error)
+	body := `{"is_public":true,"allowed_lang_ids":[1],"is_manually_managed":true,"is_full_markup":true,"is_organization_private":true}`
 	patch := func(uid uint, b string) (int, models.Problem) {
 		r := authedRouter(uid, http.MethodPatch, "/admin/problem/:code", AdminProblemUpdate)
 		w := doRequest(r, http.MethodPatch, "/admin/problem/aplusb", b)

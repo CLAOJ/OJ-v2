@@ -9,7 +9,7 @@ import { contestToFormData, contestFormToUpdate } from '@/lib/adminForms';
 import { type ContestFormData } from '@/components/admin/ContestForm';
 import ContestForm from '@/components/admin/ContestForm';
 import { CloneContestButton } from '@/components/admin/CloneContestModal';
-import { Trophy, ArrowLeft, Lock, Unlock, Users, Megaphone, TrendingUp } from 'lucide-react';
+import { AlertTriangle, Trophy, ArrowLeft, Lock, Unlock, Users, Megaphone, TrendingUp } from 'lucide-react';
 import { Link, useRouter } from '@/navigation';
 import { Button } from '@/components/ui/Button';
 import { useState } from 'react';
@@ -125,6 +125,7 @@ export default function EditContestPage() {
     }
 
     const ofOrganization = contestData.organization_only ? contestData.organizations[0]?.id : undefined;
+    const lockedProblems = contestData.problems.filter(p => p.locked);
     const initialData = contestToFormData(contestData);
     const initialOptions = {
         problems: contestData.problems.map(p => ({ id: p.problem_id, label: p.code, detail: p.name })),
@@ -241,6 +242,19 @@ export default function EditContestPage() {
                     )}
                 </div>
             </div>}
+
+            {lockedProblems.length > 0 && (
+                <section className="rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm">
+                    <h2 className="flex items-center gap-2 font-medium"><AlertTriangle size={16} aria-hidden className="text-destructive" />{t('contests.lockedProblems', { count: lockedProblems.length })}</h2>
+                    <ul className="mt-1">
+                        {lockedProblems.map(p => (
+                            <li key={p.problem_id} className="py-1 [overflow-wrap:anywhere]">
+                                <Link href={`/problem/${p.code}`} className="font-medium text-primary hover:underline">{p.name}</Link>: {t(`problemSteps.states.lacks_${p.locked!}`)}
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            )}
 
             {/* Form */}
             <ContestForm

@@ -11,7 +11,6 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -19,8 +18,10 @@ import (
 	"github.com/CLAOJ/claoj/config"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/polygon"
 	"github.com/CLAOJ/claoj/problemdata"
 	"github.com/CLAOJ/claoj/service/problem"
+	"github.com/CLAOJ/claoj/service/solution"
 	"github.com/CLAOJ/claoj/storage"
 	"github.com/CLAOJ/claoj/utils"
 	"gorm.io/gorm"
@@ -30,13 +31,9 @@ var (
 	errCodeTaken  = errors.New("a problem already has this code")
 	errFilesExist = errors.New("this code already has files or comments: a deleted problem left them, or an import of it is still running")
 	errBadOptions = errors.New("the problem options cannot be used")
-	errBadCode    = fmt.Errorf("%w: the code needs 1 to 32 letters, digits or _, with a letter or digit first", errBadOptions)
+	errBadCode    = fmt.Errorf("%w: the code needs 1 to 28 letters, digits or _", errBadOptions)
 	errNoLanguage = fmt.Errorf("%w: choose at least one language, and only ones that exist", errBadOptions)
 )
-
-// importCodeRe also keeps the code one plain folder name.
-// No dot: the website's routing skips such an address. No hyphen: the plagiarism check skips such a code.
-var importCodeRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_]{0,31}$`)
 
 // ProblemDraft is what a hidden problem is made of.
 type ProblemDraft struct {
@@ -52,6 +49,9 @@ type ProblemDraft struct {
 	AllowedLangIDs []uint
 	AuthorIDs      []uint
 	SuggesterID    *uint
+
+	sample     *solution.Input  // the sample code, nil without one
+	sampleNote *polygon.Message // why the package gave none
 
 	grading      problemdata.Grading
 	saveTests    func(models.Problem) error // writes the data row and the test files
@@ -203,6 +203,14 @@ func (d ProblemDraft) Create(ctx context.Context) (created Created, err error) {
 			}
 			return problemdata.SetGrading(d.Code, d.grading)
 		}},
+		{"the sample code", func() error {
+			if d.sample == nil {
+				return nil
+			}
+			// Goes with the problem, whose deletion takes its codes along.
+			_, err := solution.Create(made.ID, *d.sample, d.owner())
+			return err
+		}},
 		{"the statement", func() error {
 			if d.PDF == nil {
 				return nil
@@ -237,6 +245,17 @@ func (d ProblemDraft) Create(ctx context.Context) (created Created, err error) {
 	// Undo holds d for as long as the caller keeps it: an exam does so for all its problems.
 	d.saveTests, d.savePrograms, d.PDF = nil, nil, nil
 	return Created{ID: made.ID, Code: made.Code, Undo: undoAll}, nil
+}
+
+// owner is the judge_profile.id of who the problem is from.
+func (d *ProblemDraft) owner() uint {
+	if len(d.AuthorIDs) > 0 {
+		return d.AuthorIDs[0]
+	}
+	if d.SuggesterID != nil {
+		return *d.SuggesterID
+	}
+	return 0
 }
 
 // Created is a new hidden problem, and how to take it back.
@@ -296,14 +315,14 @@ func deleteMarked(code, mark string) error {
 
 // check leaves the group and the people to CreateProblem.
 func (d *ProblemDraft) check() error {
-	if !importCodeRe.MatchString(d.Code) {
+	if problem.CheckCode(d.Code) != nil {
 		return errBadCode
 	}
 	if len(d.AllowedLangIDs) == 0 {
 		return errNoLanguage
 	}
 	name := strings.TrimSpace(d.Name)
-	if name == "" || utf8.RuneCountInString(name) > maxProblemName || len(name) > maxNameBytes ||
+	if name == "" || utf8.RuneCountInString(name) > maxProblemName ||
 		!(d.Points > 0) || math.IsInf(d.Points, 0) {
 		return errBadOptions
 	}

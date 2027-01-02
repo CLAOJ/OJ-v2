@@ -5,20 +5,16 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { adminOrganizationApi, adminProblemApi, adminUserApi } from '@/lib/adminApi';
-import { organizationError } from '@/lib/organizations';
 import { problemFormToUpdate, problemToFormData } from '@/lib/adminForms';
 import { type ProblemFormData } from '@/components/admin/ProblemForm';
-import ProblemForm from '@/components/admin/ProblemForm';
-import { CloneProblemButton } from '@/components/admin/CloneProblemModal';
-import { Code2, ArrowLeft, Database, MessageSquare, BookOpen, SlidersHorizontal, Languages } from 'lucide-react';
-import { Link, useRouter } from '@/navigation';
+import { ProblemFrame } from '@/components/admin/problem-steps/ProblemFrame';
+import { useRouter } from '@/navigation';
 import { apiErrorMessage } from '@/lib/apiError';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { organizationOf } from '@/lib/publicSearch';
 
 export default function EditProblemPage() {
     const t = useTranslations('Admin');
-    const tOrg = useTranslations('Organization');
     const params = useParams();
     const router = useRouter();
     const code = params.code as string;
@@ -58,14 +54,11 @@ export default function EditProblemPage() {
         onSuccess: (_res, { data }) => {
             toast.success(t('problems.saved'));
             if (data.code !== code) {
-                router.replace(`/admin/problems/${data.code}/edit`);
+                router.replace(`/admin/problems/${data.code}/edit${window.location.search}`);
                 return;
             }
-            queryClient.invalidateQueries({ queryKey: ['admin-problem-detail', code] });
-        },
-        onError: (err: unknown) => {
-            const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? String(err);
-            toast.error(organizationError(err, tOrg, apiErrorMessage(err, t('problems.saveFailed', { error: msg }))));
+            // Until it is there, the frame would still say what was missing before.
+            return queryClient.invalidateQueries({ queryKey: ['admin-problem-detail', code] });
         },
     });
 
@@ -93,7 +86,6 @@ export default function EditProblemPage() {
         );
     }
 
-    const initialData = problemData ? problemToFormData(problemData) : undefined;
     const initialAuthors = problemData.authors.map(a => ({ id: a.id, label: a.username }));
     const initialOptions = {
         suggester_id: suggesterUser ? [{ id: suggesterUser.id, label: suggesterUser.username }] : undefined,
@@ -106,75 +98,14 @@ export default function EditProblemPage() {
     };
 
     return (
-        <div className="space-y-6">
-            {/* Header */}
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-                <Link
-                    href={problemData.draft_only ? '/suggest/mine' : problemData.organization_only ? `/organization/${problemData.organization_ids[0]}` : '/admin/problems'}
-                    aria-label={t('common.back')}
-                    className="p-2 hover:bg-muted rounded-xl transition-colors max-sm:inline-flex max-sm:min-h-10 max-sm:min-w-10 max-sm:items-center max-sm:justify-center"
-                >
-                    <ArrowLeft size={20} />
-                </Link>
-                <div className="min-w-0 flex-1 basis-60">
-                    <h1 className="text-2xl lg:text-3xl font-bold flex items-center gap-3">
-                        <Code2 className="text-primary shrink-0" size={28} />
-                        {t('problems.editProblemTitle')}
-                    </h1>
-                    <p className="text-muted-foreground mt-1">
-                        {problemData?.name} ({code})
-                    </p>
-                </div>
-                <Link
-                    href={`/admin/problems/${code}/data`}
-                    className="px-4 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors flex items-center gap-2 font-medium whitespace-nowrap text-sm"
-                >
-                    <Database size={18} />
-                    {t('problems.manageDataLink')}
-                </Link>
-                {!limited && <>
-                <Link
-                    href={`/admin/problems/${code}/clarifications`}
-                    className="px-4 py-2 rounded-xl bg-muted hover:bg-muted/80 transition-colors flex items-center gap-2 font-medium whitespace-nowrap text-sm"
-                >
-                    <MessageSquare size={18} />
-                    {t('problems.clarificationsLink')}
-                </Link>
-                <Link
-                    href={`/admin/problems/${code}/editorial`}
-                    className="px-4 py-2 rounded-xl bg-muted hover:bg-muted/80 transition-colors flex items-center gap-2 font-medium whitespace-nowrap text-sm"
-                >
-                    <BookOpen size={18} />
-                    {t('problems.editorialLink')}
-                </Link>
-                <Link
-                    href={`/admin/problems/${code}/translations`}
-                    className="px-4 py-2 rounded-xl bg-muted hover:bg-muted/80 transition-colors flex items-center gap-2 font-medium whitespace-nowrap text-sm"
-                >
-                    <Languages size={18} />
-                    {t('problems.translationsLink')}
-                </Link>
-                <Link
-                    href={`/admin/language-limits?problem=${encodeURIComponent(code)}`}
-                    className="px-4 py-2 rounded-xl bg-muted hover:bg-muted/80 transition-colors flex items-center gap-2 font-medium whitespace-nowrap text-sm"
-                >
-                    <SlidersHorizontal size={18} />
-                    {t('problems.languageLimitsLink')}
-                </Link>
-                <CloneProblemButton code={code} name={problemData?.name ?? code} />
-                </>}
-            </div>
-
-            {/* Form */}
-            <ProblemForm
-                initialData={initialData}
-                initialAuthors={initialAuthors}
-                initialOptions={initialOptions}
-                onSubmit={handleSubmit}
-                isLoading={updateMutation.isPending}
-                draftOnly={problemData.draft_only}
-                organizationOnly={problemData.organization_only}
-            />
-        </div>
+        <ProblemFrame
+            key={problemData.code}
+            problem={problemData}
+            initialData={problemToFormData(problemData)}
+            initialAuthors={initialAuthors}
+            initialOptions={initialOptions}
+            onSubmit={handleSubmit}
+            isLoading={updateMutation.isPending}
+        />
     );
 }

@@ -129,7 +129,6 @@ export default function AdminDashboardPage() {
                         { href: '/admin/exams/new', label: t('dashboard.newExam'), icon: ScrollText, perm: 'judge.edit_exam' },
                         { href: '/admin/organizations/create', label: t('dashboard.newOrganization'), icon: Building2, perm: 'judge.add_organization' },
                         { href: '/admin/blog-posts', label: t('dashboard.newPost'), icon: BookOpen, perm: 'judge.edit_all_post' },
-                        { href: '/admin/problems/import', label: t('dashboard.importPolygon'), icon: PackageOpen, perm: 'judge.add_problem' },
                     ].filter(a => hasPerm(user, a.perm)).map((a, i) => (
                         <Link
                             key={a.href}

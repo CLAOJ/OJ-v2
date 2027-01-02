@@ -160,6 +160,13 @@ func NewRouter() *gin.Engine {
 			editor.DELETE("/admin/problem/:code/data/file/*path", auth.RequireProblemEdit(), adminHandlers.AdminProblemDataFileDelete)
 			editor.GET("/admin/problem/:code/data/testcase/:id/content", auth.RequireProblemDraftEdit(), adminHandlers.AdminProblemDataTestCaseContent)
 			editor.PATCH("/admin/problem/:code/data/testcase/:id", auth.RequireProblemDraftEdit(), adminHandlers.AdminProblemDataTestCaseUpdate)
+			editor.POST("/admin/problem/:code/check", auth.RequireProblemDraftEdit(), adminHandlers.AdminProblemCheck)
+			editor.POST("/admin/problem/:code/data/examples", auth.RequireProblemDraftEdit(), adminHandlers.AdminProblemDataExamples)
+			editor.GET("/admin/problem/:code/solutions", auth.RequireProblemDraftEdit(), adminHandlers.AdminProblemSolutionList)
+			editor.POST("/admin/problem/:code/solutions", auth.RequireProblemDraftEdit(), adminHandlers.AdminProblemSolutionCreate)
+			editor.POST("/admin/problem/:code/solutions/run", auth.RequireProblemDraftEdit(), adminHandlers.AdminProblemSolutionRun)
+			editor.PATCH("/admin/problem/:code/solution/:id", auth.RequireProblemDraftEdit(), adminHandlers.AdminProblemSolutionUpdate)
+			editor.DELETE("/admin/problem/:code/solution/:id", auth.RequireProblemDraftEdit(), adminHandlers.AdminProblemSolutionDelete)
 			editor.GET("/admin/problem/:code/diff", auth.RequireProblemEdit(), v2.AdminProblemSubmissionDiff)
 			// v1 site views: contest create/edit/clone/MOSS/announce/disqualify,
 			// the ProblemEdit formsets, problem_manage rejudge/rescore, comment_hide,
@@ -185,11 +192,6 @@ func NewRouter() *gin.Engine {
 			editor.POST("/admin/submissions/batch-rescore", auth.RequirePerm("judge.rejudge_submission_lot"), auth.RequirePerm("judge.rejudge_submission"), v2.AdminSubmissionBatchRescore)
 			editor.POST("/admin/problem/:code/rescore-all", auth.RequireProblemEdit(), auth.RequirePerm("judge.rejudge_submission_lot"), v2.AdminProblemRescoreAll)
 			editor.POST("/admin/comment/:id/hide", auth.RequirePerm("judge.change_comment"), v2.CommentHide)
-			editor.GET("/admin/language-limits", auth.RequireAnyPerm("judge.edit_own_problem", "judge.edit_all_problem", "judge.edit_public_problem"), v2.AdminLanguageLimitList)
-			editor.GET("/admin/language-limit/:id", auth.RequireAnyPerm("judge.edit_own_problem", "judge.edit_all_problem", "judge.edit_public_problem"), v2.AdminLanguageLimitDetail)
-			editor.POST("/admin/language-limits", auth.RequireAnyPerm("judge.edit_own_problem", "judge.edit_all_problem", "judge.edit_public_problem"), v2.AdminLanguageLimitCreate)
-			editor.PATCH("/admin/language-limit/:id", auth.RequireAnyPerm("judge.edit_own_problem", "judge.edit_all_problem", "judge.edit_public_problem"), v2.AdminLanguageLimitUpdate)
-			editor.DELETE("/admin/language-limit/:id", auth.RequireAnyPerm("judge.edit_own_problem", "judge.edit_all_problem", "judge.edit_public_problem"), v2.AdminLanguageLimitDelete)
 			// Lesson authoring; a PATCH of a live lesson needs publish (checked in the handler).
 			editor.GET("/admin/courses", auth.RequireAnyPerm("judge.edit_lesson", "judge.publish_lesson"), v2.AdminCourseList)
 			editor.POST("/admin/courses", auth.RequirePerm("judge.publish_lesson"), v2.AdminCourseCreate)

@@ -3,13 +3,13 @@
 import { useParams, useRouter } from 'next/navigation';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { isAxiosError } from 'axios';
 import { ArrowLeft, Code2, Loader2, Shield } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '@/lib/api';
 import { Link } from '@/navigation';
 import ProblemForm, { type ProblemFormData } from '@/components/admin/ProblemForm';
 import { problemFormToCreate } from '@/lib/adminForms';
+import { DEFAULT_POINTS } from '@/lib/problemSteps';
 import { parseLeadingId } from '@/utils/route';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { hasPerm } from '@/lib/permissions';
@@ -20,7 +20,6 @@ export default function OrganizationProblemCreatePage() {
     const { id: idParam } = useParams<{ id: string }>();
     const id = parseLeadingId(idParam);
     const t = useTranslations('Organization');
-    const tCommon = useTranslations('Common');
     const router = useRouter();
     const { user } = useAuth();
 
@@ -37,21 +36,17 @@ export default function OrganizationProblemCreatePage() {
             const res = await api.post(`/organization/${id}/problems`, problemFormToCreate(data));
             return res.data as { problem: { code: string } };
         },
-        onSuccess: (data) => {
+        onSuccess: (data, sent) => {
             toast.success(t('created'));
             // On to its tests, for who may edit problems.
-            const editor = limited || hasPerm(user, 'judge.edit_own_problem') || hasPerm(user, 'judge.edit_all_problem');
-            router.push(editor ? `/admin/problems/${data.problem.code}/data` : `/problem/${data.problem.code}`);
+            router.push(editor ? `/admin/problems/${data.problem.code}/edit?part=${sent.pdf_later ? 'statement' : 'settings'}` : `/problem/${data.problem.code}`);
         },
-        onError: (error) => {
-            const data = isAxiosError(error) ? error.response?.data : null;
-            toast.error(data?.code === 'code_prefix' ? t('codePrefix', { prefix: data.prefix }) : data?.error ?? tCommon('error'));
-        }
     });
 
     const allowed = !!org?.viewer_rights?.problems;
     // Without the permission it is the organization that has the right.
     const limited = !hasPerm(user, 'judge.create_organization_problem');
+    const editor = limited || hasPerm(user, 'judge.edit_own_problem') || hasPerm(user, 'judge.edit_all_problem');
 
     if (isLoading) {
         return (
@@ -101,14 +96,15 @@ export default function OrganizationProblemCreatePage() {
 
             <ProblemForm
                 editing={false}
+                part={editor ? 'statement' : undefined}
+                canUploadPdf={editor}
                 organizationOnly={limited}
                 initialData={{
                     code: org.viewer_rights?.prefix ?? '',
                     name: '',
                     description: '',
-                    points: 100,
+                    points: DEFAULT_POINTS,
                     partial: true,
-                    is_public: false,
                     time_limit: 1,
                     memory_limit: 262144, // KB
                     is_organization_private: true,

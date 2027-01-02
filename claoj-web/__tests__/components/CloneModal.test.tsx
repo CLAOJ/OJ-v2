@@ -56,7 +56,6 @@ describe('clone actions', () => {
         await waitFor(() => expect(cloneProblem).toHaveBeenCalledWith('old', {
             new_code: 'newcode',
             new_name: 'New Name',
-            copy_data: false,
             copy_authors: true,
             copy_settings: true,
         }));
