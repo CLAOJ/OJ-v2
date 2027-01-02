@@ -2022,7 +2022,7 @@ row of `judge_submission`. AutoMigrated.
 | id | BIGINT UNSIGNED | N | PK | |
 | solution_id | BIGINT UNSIGNED | N | IDX, → `problem_solution.id` | |
 | status | VARCHAR(2) | N | IDX | `QU`, `P`, `G`, then `D`, `CE`, `IE` or `AB` |
-| fingerprint | VARCHAR(64) | N | | of the language, limits and tests it was queued with; empty once the code changed |
+| fingerprint | VARCHAR(64) | N | | of the language, limits, and the content of tests and checker it was queued with, as `2:<sha256>`; rows without `2:` are from before spec 020 and compared the old way; empty once the code changed |
 | error | LONGTEXT | N | | of the compiler or judge |
 | created_at, finished_at | DATETIME(6) | N, Y | | |
 

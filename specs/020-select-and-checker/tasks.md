@@ -58,7 +58,7 @@ First, because the other parts use it. **Independent test**: quickstart 5.
 ## Phase 6: Polish
 
 - [ ] T027 [P] `docs/openapi/openapi.yaml` from [contracts/api.md](contracts/api.md); `docs/database.md` on the fingerprint; `docs/follow-ups.md`: claoj-mcp's copy, the old way of comparing, an iPhone not tried
-- [ ] T028 Full checks: `go vet`, all Go tests, `npx tsc`, Jest, `i18n:check`, `ui:check` not above 13, eslint on changed files
+- [X] T028 Full checks: `go vet`, all Go tests, `npx tsc`, Jest, `i18n:check`, `ui:check` not above 13, eslint on changed files
 - [ ] T029 Quickstart on the local stack with the real judge, every kind of person, at 375 and 1440 px; `init.yml` of all problems compared before and after; test data removed afterwards (SC-001 to SC-010)
 - [ ] T030 Both reviewers, fixes, pull request with screenshots
 
