@@ -12,7 +12,7 @@ No route is added. Permissions stay, except as said for `pdf_url`.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `grading_options` | `{languages: [{key, name, extensions, use}], kinds: string[]}` | what a checker or interactor can be in; `use` is `any` or `interactor` |
+| `grading_options` | `{languages: [{key, name, extensions, interactor_only?}], kinds: string[], interactor_kinds: string[]}` | what a checker or interactor can be in; `interactor_only` is set for Python |
 
 Languages that need Python are left out for an administrator of an organization.
 

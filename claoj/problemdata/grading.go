@@ -4,8 +4,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 
 	"github.com/CLAOJ/claoj/config"
@@ -25,13 +27,99 @@ var (
 	Graders = []string{"standard", "interactive", "signature", "output_only", "custom_judge"}
 )
 
+// ProgramLanguage is a language that the judges can run a checker or interactor in.
+type ProgramLanguage struct {
+	Key        string   `json:"key"`
+	Name       string   `json:"name"`
+	Extensions []string `json:"extensions"`
+	// A .py checker runs inside the judge, which asks for no language.
+	InteractorOnly bool `json:"interactor_only,omitempty"`
+}
+
+// The languages and kinds (contrib modules) of the judge image; the first language
+// that fits a file is the one to propose. Java is not here: the judge keeps the compiled
+// program, and fails with an internal error (an assertion) the second time it takes it.
+var (
+	cpp              = []string{".cpp", ".cc"}
+	ProgramLanguages = []ProgramLanguage{
+		{Key: "CPP17", Name: "C++17", Extensions: cpp},
+		{Key: "CPP20", Name: "C++20", Extensions: cpp},
+		{Key: "CPP23", Name: "C++23", Extensions: cpp},
+		{Key: "CPP14", Name: "C++14", Extensions: cpp},
+		{Key: "CPP11", Name: "C++11", Extensions: cpp},
+		{Key: "CPP03", Name: "C++03", Extensions: cpp},
+		{Key: "C11", Name: "C11", Extensions: []string{".c"}},
+		{Key: "C", Name: "C", Extensions: []string{".c"}},
+		{Key: "PAS", Name: "Pascal", Extensions: []string{".pas"}},
+		{Key: "PY3", Name: "Python 3", Extensions: []string{".py"}, InteractorOnly: true},
+	}
+	ProgramKinds = []string{"testlib", "default", "themis", "cms", "coci", "peg"}
+	// The other kinds say nothing about how an interactor is started.
+	InteractorKinds = []string{"testlib", "default", "coci"}
+)
+
+// OptionError names an option whose new value the judges could not use.
+type OptionError struct{ Option string }
+
+func (e *OptionError) Error() string {
+	return fmt.Sprintf("%v: the value of %q cannot be used", ErrGrading, e.Option)
+}
+func (e *OptionError) Unwrap() error { return ErrGrading }
+
+// CheckOptions looks at the options of a checker or interactor that differ from the
+// saved ones. An old value stays as it is, so that every stored problem can be saved.
+func CheckOptions(raw, saved string, interactor bool) error {
+	now, err := args(raw, "options")
+	if err != nil {
+		return err
+	}
+	before, _ := args(saved, "options")
+	oneOf := func(v any, allowed ...string) bool {
+		s, ok := v.(string)
+		return ok && has(allowed, s)
+	}
+	kinds := ProgramKinds
+	if interactor {
+		kinds = InteractorKinds
+	}
+	var languages []string
+	for _, l := range ProgramLanguages {
+		if interactor || !l.InteractorOnly {
+			languages = append(languages, l.Key)
+		}
+	}
+	for option, v := range now {
+		if old, set := before[option]; set && reflect.DeepEqual(old, v) {
+			continue
+		}
+		ok := true
+		switch option {
+		case "lang":
+			ok = oneOf(v, languages...)
+		case "type":
+			ok = oneOf(v, kinds...)
+		case "precision":
+			n, number := v.(float64)
+			ok = number && n == math.Trunc(n) && n >= 0 && n <= 18
+		case "split_on":
+			ok = oneOf(v, "lines", "whitespace")
+		case "pe_allowed", "filter_new_line":
+			_, ok = v.(bool)
+		}
+		if !ok {
+			return &OptionError{option}
+		}
+	}
+	return nil
+}
+
 // gradingKeys are the init.yml keys SetGrading owns.
 var gradingKeys = []string{"checker", "interactive", "signature_grader", "output_only", "custom_judge", "communication"}
 
 // Grading is the checker/grader part of a judge_problemdata row. Custom* hold
 // file names inside the problem's judge directory.
 type Grading struct {
-	Checker, CheckerArgs, CustomChecker             string
+	Checker, CheckerArgs, CustomChecker            string
 	Grader, GraderArgs, CustomGrader, CustomHeader string
 }
 
@@ -113,6 +201,9 @@ func (g Grading) keys() (map[string]any, error) {
 		ga["files"] = g.CustomGrader
 		if ga["lang"] == nil {
 			ga["lang"] = "CPP17"
+			if strings.HasSuffix(g.CustomGrader, ".py") {
+				ga["lang"] = "PY3"
+			}
 		}
 		out["interactive"] = ga
 	case "signature":

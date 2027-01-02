@@ -215,7 +215,9 @@ func dropRuns(tx *gorm.DB, solutionIDs ...uint) ([]uint, error) {
 // last ones. Codes in a language that is not allowed are left out. The caller queues
 // the started runs and takes the replaced ones from the judges.
 func Start(p models.Problem, ids []uint) (started, replaced []uint, err error) {
-	err = db.DB.Transaction(func(tx *gorm.DB) error {
+	// Again after a deadlock: first runs of several problems at once lock the same gap.
+	err = db.InTx(db.DB, func(tx *gorm.DB) error {
+		started, replaced = nil, nil
 		q := tx.Clauses(lock).Omit("source").Where("problem_id = ?", p.ID)
 		if len(ids) > 0 {
 			q = q.Where("id IN ?", ids)

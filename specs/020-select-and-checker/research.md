@@ -64,7 +64,8 @@ Kinds are those of `dmoj/contrib`: testlib, default, themis, cms, coci, peg.
 | `.cpp`, `.cc` | CPP17 (first), CPP20, CPP23, CPP14, CPP11, CPP03 |
 | `.c` | C11, C |
 | `.pas` | PAS |
-| `.java` | JAVA |
+| `.java` | none: tried on the real judge, its second use in one judge process ends in an internal error |
+| kinds of an interactor | testlib, default, coci; the others do not say how an interactor is started |
 | `.py`, interactor | PY3 |
 | `.py`, checker | none: it runs inside the judge, which ignores language and kind |
 

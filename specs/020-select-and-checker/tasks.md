@@ -23,12 +23,12 @@ First, because the other parts use it. **Independent test**: quickstart 5.
 
 **Independent test**: quickstart 1 to 4.
 
-- [ ] T006 [US1] Languages with their file endings and kinds in `claoj/problemdata/grading.go`; `grading_options` in `claoj/api/v2/admin/problem_data.go`, without Python for an organization; a changed option is checked, `bad_option` (FR-002, FR-003, FR-007, R5, R6)
-- [ ] T007 [P] [US3] `claoj-web/src/lib/graderArgs.ts`: JSON to fields and rest and back, untouched text byte for byte, options per type. Tests with every setting found in the local data and in `grading_test.go` (FR-004 to FR-006, SC-002, R4, R6)
-- [ ] T008 [US1] `CheckerFields.tsx` in `claoj-web/src/components/admin/problem-data/`, used by `ConfigTab.tsx` for checker and interactor: types in three groups with name, technical name and a sentence; language, kind and file together; language follows the file and says so; `.py`; a field per option (FR-001 to FR-003, SC-001)
-- [ ] T009 [US3] "Nâng cao" in `CheckerFields.tsx`: folded, in step both ways, unknown options announced, invalid text marked and saving off (FR-004, FR-005)
-- [ ] T010 [US1] Save only with a change, and a question before leaving with one, in `ConfigTab.tsx`; removing a file keeps working; a program from a package stays as it is (FR-006, FR-008)
-- [ ] T011 [US1] Every kind and language once on the real judge, `.py` interactor with PY3 included; what does not work leaves the list in T006 (FR-002)
+- [X] T006 [US1] Languages with their file endings and kinds in `claoj/problemdata/grading.go`; `grading_options` in `claoj/api/v2/admin/problem_data.go`, without Python for an organization; a changed option is checked, `bad_option` (FR-002, FR-003, FR-007, R5, R6)
+- [X] T007 [P] [US3] `claoj-web/src/lib/graderArgs.ts`: JSON to fields and rest and back, untouched text byte for byte, options per type. Tests with every setting found in the local data and in `grading_test.go` (FR-004 to FR-006, SC-002, R4, R6)
+- [X] T008 [US1] `CheckerFields.tsx` in `claoj-web/src/components/admin/problem-data/`, used by `ConfigTab.tsx` for checker and interactor: types in three groups with name, technical name and a sentence; language, kind and file together; language follows the file and says so; `.py`; a field per option (FR-001 to FR-003, SC-001)
+- [X] T009 [US3] "Nâng cao" in `CheckerFields.tsx`: folded, in step both ways, unknown options announced, invalid text marked and saving off (FR-004, FR-005)
+- [X] T010 [US1] Save only with a change, and a question before leaving with one, in `ConfigTab.tsx`; removing a file keeps working; a program from a package stays as it is (FR-006, FR-008)
+- [X] T011 [US1] Every kind and language once on the real judge, `.py` interactor with PY3 included; what does not work leaves the list in T006 (FR-002)
 
 ## Phase 4: User Story 4 - Judging the sample code again (P1)
 

@@ -1,6 +1,7 @@
 package problemdata
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -49,4 +50,49 @@ func TestSetGradingFileIO(t *testing.T) {
 	check(`{"io_method":"file"}`, "") // no name at all is standard input and output
 	write("archive: a.zip\nfile_io:\n  input: x.inp\n  output: x.out\n")
 	check(`{}`, "x.inp") // init.yml-only file_io survives a save
+}
+
+func TestCheckOptions(t *testing.T) {
+	for _, tc := range []struct{ now, saved, bad string }{
+		{``, ``, ""},
+		{`{"lang":"CPP20","type":"testlib"}`, ``, ""},
+		{`{"lang":"PY3"}`, ``, "lang"},
+		{`{"type":"themis"}`, ``, ""},
+		{`{"lang":"cpp17"}`, ``, "lang"},
+		{`{"lang":"VC"}`, `{"lang":"VC"}`, ""}, // an old problem can be saved
+		{`{"lang":"VC","type":"x"}`, `{"lang":"VC"}`, "type"},
+		{`{"precision":0}`, ``, ""},
+		{`{"precision":18}`, ``, ""},
+		{`{"precision":19}`, ``, "precision"},
+		{`{"precision":2.5}`, ``, "precision"},
+		{`{"precision":"6"}`, ``, "precision"},
+		{`{"precision":"6"}`, `{"precision":"6"}`, ""},
+		{`{"split_on":"words"}`, ``, "split_on"},
+		{`{"pe_allowed":"no"}`, ``, "pe_allowed"},
+		{`{"filter_new_line":true,"flags":["-O3"]}`, `not json`, ""},
+	} {
+		err := CheckOptions(tc.now, tc.saved, false)
+		var bad *OptionError
+		if errors.As(err, &bad); (bad == nil) != (tc.bad == "") || bad != nil && bad.Option != tc.bad || bad == nil && err != nil {
+			t.Errorf("%s after %s: %v, want %q", tc.now, tc.saved, err, tc.bad)
+		}
+	}
+	if CheckOptions(`{"lang":`, ``, false) == nil {
+		t.Error("half an object was taken")
+	}
+	if err := CheckOptions(`{"lang":"PY3","type":"testlib"}`, ``, true); err != nil {
+		t.Error(err)
+	}
+	if CheckOptions(`{"type":"themis"}`, ``, true) == nil {
+		t.Error("an interactor of a kind that the judge cannot start")
+	}
+}
+
+func TestInteractorLanguage(t *testing.T) {
+	for file, lang := range map[string]string{"i.cpp": "CPP17", "i.py": "PY3"} {
+		keys, err := Grading{Grader: "interactive", CustomGrader: file}.keys()
+		if err != nil || keys["interactive"].(map[string]any)["lang"] != lang {
+			t.Errorf("%s: %v %v", file, keys, err)
+		}
+	}
 }
