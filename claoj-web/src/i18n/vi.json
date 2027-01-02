@@ -3628,7 +3628,7 @@
       "languagesFailed": "Không tải được danh sách ngôn ngữ.",
       "create": "Tạo bài tập ẩn",
       "creating": "Đang tạo bài tập. Gói lớn có thể mất vài phút.",
-      "createNeeds": "Hãy điền mã bài hợp lệ, tên bài, điểm lớn hơn 0 và chọn ít nhất một ngôn ngữ.",
+      "createNeeds": "Hãy điền mã bài hợp lệ, tên bài, điểm lớn hơn 0, giới hạn hợp lệ và chọn ít nhất một ngôn ngữ.",
       "created": "Đã tạo bài tập ẩn",
       "createFailed": "Không thể tạo bài tập. Hãy thử lại.",
       "maybeCreated": "Máy chủ gặp lỗi hoặc không trả lời kịp, nên có thể bài tập đã được tạo. Hãy kiểm tra danh sách bài tập trước khi thử lại.",

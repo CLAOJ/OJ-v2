@@ -8,7 +8,7 @@ Added to the answer:
 
 | Field | Type | Meaning |
 |---|---|---|
-| `single_tests` | `{count, points, same}` | single tests, their total, and whether all are worth the same |
+| `single_tests` | `{count, points, each}` | single tests, their total, and what every one is worth, null when they differ |
 | `choose_scoring` | boolean | the package has no points and no groups |
 | `limits_ok` | `{time, memory}` booleans | whether the site takes the package's limits |
 
@@ -30,13 +30,14 @@ Limits the site does not take: 400 `bad_limits`, as today. Both may be left out,
 
 | Code | Change |
 |---|---|
-| `not_whole`, `groups_without_points`, `interactor_and_checker`, `file_io` | gone |
+| `not_whole`, `interactor_and_checker`, `file_io` | gone |
+| `groups_without_points` | stays, for a package in which nothing that has points has a test |
 | `points_shared` | note: groups had no points, each got `{points}` |
 | `split_group` | note: tests of `{group}` stay subtasks because of its dependencies |
 | `checker_not_run` | note: `{file}` is not a C++ testlib checker, the interactor alone decides |
 | `header_maybe_missing` | note: `{program}` includes `{file}` under a condition, and the package does not hold it |
 | `checker_points` | note: no points in the package and the checker gives points itself, so more than 1 fails |
-| `missing_header`, `bad_header` | refusals: `{program}` needs `{file}`, which is missing or cannot be used here |
+| `missing_header` | refusal: `{program}` needs `{file}`, which is missing |
 | `bad_io_name` | refusal: `{file}` cannot be a file name here |
 | `io_with_interactor` | note: the file names are not used |
 | `testsets_unnamed` | refusal: several testsets, none called "tests": `{names}` |

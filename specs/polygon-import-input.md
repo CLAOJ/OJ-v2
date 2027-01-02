@@ -131,5 +131,5 @@ Cả ba: cao ít nhất 44 px trên điện thoại, dùng được bằng bàn 
 
 ## Bổ sung ngày 02/01/2027
 
-- Sửa code mẫu: bug khi sửa code mẫu thì trang vẫn báo đạt. Thêm nút Sửa; khi xong chọn "Lưu và chấm" hoặc "Lưu"; sau đó vẫn chấm lại được. Nằm trong spec 020.
+- Sửa code mẫu (nút Sửa, "Lưu và chấm" hoặc "Lưu"): đã thêm vào spec 020 rồi bỏ ra trong cùng ngày, theo ý người dùng. Phần lưu code mẫu giữ nguyên.
 - Đã duyệt 6 điểm chỉnh từ bước analyze và cho code spec 019 trên nhánh `acsfid/polygon-import`, mở pull request, không merge.

@@ -29,7 +29,7 @@ The package reader learns that a test can stand alone, that points can be decima
 | I. Production schema | **Exception**, see Complexity Tracking: the API alters one Django-era column. |
 | II. Two user ids | Complies. Pictures are recorded under the `judge_profile.id` of who imports, as today. |
 | III. Server decides access | Complies. No new route. The import keeps its two permissions; limits from the preview pass the checks of a problem written by hand. |
-| IV. One rule, one place | Complies. Reused: `problem.CheckTimeLimit`, `CheckMemoryLimit`, `judgeCases`, `problemdata.Grading`, `fileIO`, the picture upload (moved to a package that both callers use), `ProblemDraft`. Header files have one list, in the saved arguments. The wording of notes moves to one web function for the import and the suggestion page. |
+| IV. One rule, one place | Complies. Reused: `problem.CheckTimeLimit`, `CheckMemoryLimit`, `judgeCases`, `problemdata.Grading`, `fileIO`, the picture upload (moved to a package that both callers use), `ProblemDraft`. A program is one file with its headers in it. The wording of notes moves to one web function for the import and the suggestion page. |
 | V. Tests | Complies. Every requirement has a test. The column change is tested on MariaDB, the judging with the real judge. |
 | VI. API contract | Complies. Fields are added and whole numbers become numbers; see [contracts/api.md](contracts/api.md). `docs/follow-ups.md` lists the copy in claoj-mcp. |
 | VII. Languages, phones | Complies. Both languages, 40 px targets, 16 px inputs, typed values stay after a failure. |
@@ -44,9 +44,9 @@ claoj/main.go                                        calls it after MigrateV2Own
 claoj/cmd/dev-seed/                                  points of its tests
 claoj/polygon/read.go                                testset by any name, statement folder, resources
 claoj/polygon/plan.go                                single tests, groups without points, scoring to choose
-claoj/polygon/headers.go                             which headers a program needs (new)
+claoj/polygon/program.go                             a program with the headers it needs in it (new)
 claoj/polygon/markdown.go, message.go                pictures; messages that go and come
-claoj/problemdata/{write,grading}.go                 decimal points, headers in files, one file name only
+claoj/problemdata/{write,grading}.go                 decimal points, one file name only
 claoj/media/                                         storing a picture, moved from api/v2/admin_markdown_image.go (new)
 claoj/api/v2/admin/polygon_{import,endpoints}.go, problem_draft.go, problem_data.go
 claoj/api/v2/suggestion_review.go, claoj/suggestion/  notes of a package

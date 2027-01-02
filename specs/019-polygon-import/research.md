@@ -44,17 +44,18 @@ An older version reads whole doubles without trouble and fails on decimals; see 
 
 ## R6. Header files
 
-**Decision**: read `#include "…"` in the program and its headers, outside comments; look beside the including file, then among the package's resources by name. Store them beside the program. Their names go into the saved arguments as `"headers": ["common.h"]`; `Grading.keys` turns program and headers into the judge's `files` list and keeps `headers` out of the arguments.
+**Decision**: the stored program is one file. Each `#include "…"` of a header of the package is replaced by the header, with `#line` before every part, so an error still names the file and line it was written in. Headers are looked for beside the including file, then among the package's resources by name. Comments and texts are skipped.
 
-- `testlib.h` is skipped: the judge has 0.9.41 in `/usr/include`. All real packages carry their own.
-- Quoted names of standard headers (`bits/stdc++.h`, `iostream`, `windows.h` and so on) are skipped.
-- The judge puts all files into one folder by their last name. So an include with a folder in it, two headers with one name, and an included `.cpp` are refused with the name.
-- A missing header inside `#if`/`#ifdef`/`#ifndef` gives a note, not a refusal. A file's own include guard (an `#ifndef X` followed by `#define X`) does not count as a condition.
-- At most 20 headers, 1 MiB together.
+- `testlib.h` stays an include: the judge has 0.9.41 in `/usr/include`. All real packages carry their own.
+- Names of standard headers in quotes (`bits/stdc++.h`, `iostream`) stay as they are, unless the package holds such a file. `windows.h`, `conio.h` and `io.h` are not among them: the judge runs Linux.
+- `#pragma once` becomes an include guard, because there is one file now.
+- A missing header inside `#if`/`#ifdef`/`#ifndef` gives a note, not a refusal. A file's own include guard (`#ifndef X` or `#if !defined(X)`, followed by `#define X`) is no condition.
+- At most 1000 insertions and 8 MiB in all.
+- A program without such headers is stored byte for byte.
 
-**Why**: the arguments are kept when grading is saved again, so the list survives without a new column (FR-011). When the program is replaced or removed, its headers go with it. Tried: with the header in `files` the solution is accepted, today IE.
+**Why**: it was planned to store headers beside the program and list them in the judge's `files`. Tried: the judge compiles every one of them by itself, so a header that uses a name from the program or from `testlib.h` fails, and so do endings such as `.inc`. One file works for all of them, also for two headers of one name in different folders, and it survives saving the grading because there is nothing beside it to lose (FR-011).
 
-**Rejected**: pasting headers into the program: line numbers in errors no longer fit, and the setter finds a file they did not write.
+**Price**: the setter finds a file with more in it than they wrote.
 
 ## R7. File input and output
 

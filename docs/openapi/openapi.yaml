@@ -8765,8 +8765,8 @@ paths:
                   description: Original .zip filename for a chunked type=batch upload.
                 subtask_points:
                   type: string
-                  description: 'Positive integer: append the files as one new subtask batch instead of replacing every test
-                    case.'
+                  description: 'Above 0 and at most 1000000, decimals allowed: append the files as one new subtask batch instead
+                    of replacing every test case.'
                 pretest:
                   type: string
                   description: '"true" marks the appended subtask as a pretest.'
@@ -10935,6 +10935,15 @@ paths:
                   description: At least one language ID.
                   items:
                     type: integer
+                partial:
+                  type: boolean
+                  description: Whether a partly right solution gets points. Used only when the preview says choose_scoring; true when left out.
+                time_limit:
+                  type: number
+                  description: Seconds, 0.001..60, instead of the package's.
+                memory_limit:
+                  type: integer
+                  description: KB, at least 1024, instead of the package's.
       responses:
         '200':
           description: Problem created.
@@ -11109,13 +11118,37 @@ paths:
                   tests:
                     type: integer
                     description: Tests in the package, with the ones left out.
+                  limits_ok:
+                    type: object
+                    description: Whether the site takes the limits of the package.
+                    properties:
+                      time:
+                        type: boolean
+                      memory:
+                        type: boolean
+                  single_tests:
+                    type: object
+                    description: The tests outside subtasks.
+                    properties:
+                      count:
+                        type: integer
+                      points:
+                        type: number
+                        description: All of them together.
+                      each:
+                        type: number
+                        nullable: true
+                        description: What every one is worth, null when they differ.
+                  choose_scoring:
+                    type: boolean
+                    description: The package has neither points nor groups, so partial is for the setter to choose.
                   subtasks:
                     type: array
                     items:
                       type: object
                       properties:
                         points:
-                          type: integer
+                          type: number
                         tests:
                           type: integer
                           description: Number of tests.
@@ -11130,6 +11163,7 @@ paths:
                     - testlib
                     - standard
                     - interactive
+                    - interactive_testlib
                   statement:
                     type: object
                     properties:
@@ -29159,7 +29193,7 @@ components:
     SuggestionContact:
       {"type": "object", "properties": {"type": {"type": "string", "enum": ["email", "discord", "facebook", "zalo", "other"]}, "value": {"type": "string"}}}
     SuggestionNote:
-      {"type": "object", "properties": {"code": {"type": "string"}, "problem": {"type": "string"}, "detail": {"type": "string"}}}
+      {"type": "object", "properties": {"code": {"type": "string"}, "problem": {"type": "string"}, "detail": {"type": "string"}, "message": {"type": "object", "description": "With the code package_note: what importing the package said.", "properties": {"code": {"type": "string"}, "args": {"type": "object", "additionalProperties": {"type": "string"}}, "text": {"type": "string"}}}}}
     SuggestionFile:
       {"type": "object", "properties": {"id": {"type": "string"}, "kind": {"type": "string"}, "name": {"type": "string"}, "size": {"type": "integer"}, "report": {"type": "object", "properties": {"package": {"type": "boolean"}, "name": {"type": "string"}, "tests": {"type": "integer"}, "groups": {"type": "array", "items": {"type": "object", "properties": {"name": {"type": "string"}, "folder": {"type": "string"}, "tests": {"type": "integer"}}}}, "problem": {"type": "string"}}}}}
     SuggestionRow:
@@ -29933,7 +29967,7 @@ components:
           type: string
           description: Base64 test output.
         points:
-          type: integer
+          type: number
           nullable: true
         is_pretest:
           type: boolean
@@ -29948,7 +29982,7 @@ components:
           type: string
           description: C = case, S = batch start, E = batch end.
         points:
-          type: integer
+          type: number
           nullable: true
         is_pretest:
           type: boolean

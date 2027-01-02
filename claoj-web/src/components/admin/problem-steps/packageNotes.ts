@@ -1,5 +1,5 @@
 import { useTranslations } from 'next-intl';
-import type { PolygonMessage } from './adminApi';
+import type { PolygonMessage } from '@/lib/adminApi';
 
 /** Gives a message about a Polygon package in the page's language, or undefined for a code the page does not know. */
 export function usePackageWords() {

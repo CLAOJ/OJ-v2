@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import api from '@/lib/api';
 import { adminErrorMessage, adminPolygonApi, type PolygonMessage, type PolygonUpload } from '@/lib/adminApi';
 import { validTimeLimit } from '@/lib/adminForms';
-import { usePackageWords } from '@/lib/packageNotes';
+import { usePackageWords } from './packageNotes';
 import { cn, formatMemoryLimit, formatTestPts } from '@/lib/utils';
 import { Link, useRouter } from '@/navigation';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/Alert';

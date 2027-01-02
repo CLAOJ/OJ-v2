@@ -1,13 +1,19 @@
 # OJ-v2 Deployment Guide
 
 How to deploy the v2 stack (Go API + Next.js web) **alongside the existing v1
-Django deployment**, against the **same production database**, with zero schema
-migrations.
+Django deployment**, against the **same production database**.
 
-> **Core guarantee:** v2 introduces **no Django migrations and no DDL**. The
-> schema stays 100% Django-managed. A runtime guard (`db.Connect()`) panics if
-> any `CREATE/ALTER/DROP` is ever attempted. The only one-time, out-of-band DDL
-> is `scripts/v2_runtime_tables.sql`, which you run manually and review first.
+> **Schema changes:** when the API starts it creates and extends its own tables
+> (`models.MigrateV2Owned`) and changes one column of v1:
+> `judge_problemtestcase.points` becomes `DOUBLE`, so that a test can be worth a
+> decimal number (`models.WidenTestPoints`). It does this once, waits at most 30
+> seconds for a lock, and does not start when it fails. Nothing else of v1's
+> schema changes; no code prevents it, so keep it that way in review.
+>
+> Before going back to an older API, which reads whole numbers only, this has to
+> return no row:
+> `SELECT dataset_id, id, points FROM judge_problemtestcase WHERE points <> ROUND(points);`
+> v1 reads the column as a whole number too, so it cannot serve such a problem.
 
 **Two deployment paths:** §§1–8 below cover v2 as a bare binary/systemd
 service running alongside Django. §9 covers the verified alternative — v2 as
@@ -22,7 +28,7 @@ your ops model.
 
 Before touching production:
 
-1. **Back up the database.** Even though v2 issues no DDL, you are about to run
+1. **Back up the database.** The API changes the schema as described above, and you are about to run
    one additive provisioning script and add a new writer to a live DB.
    ```bash
    mysqldump --single-transaction --routines --triggers claoj > claoj-backup-$(date +%F).sql
@@ -390,8 +396,8 @@ Both judges run the same tiervnoj engine, but only `v1_judge` is the raw
 `ghcr.io/claoj/claoj-judge` image, which wraps a private tiervnoj child and
 pulls v2 work from Redis. Conflict isolation is by construction:
 
-- **Database:** additive only — the DDL guard + `scripts/v2_runtime_tables.sql`
-  from §2. Both apps write the same tables.
+- **Database:** v2 adds tables of its own and `scripts/v2_runtime_tables.sql`
+  from §2, and widens one column (see the top). Both apps write the same tables.
 - **Redis:** v2 is pinned to **DB index 2** for everything it uses (permission
   cache, refresh/one-time tokens, audit-log stream, Asynq queue); v1's Django
   cache (DB 0) and Celery (DB 1) are untouched.

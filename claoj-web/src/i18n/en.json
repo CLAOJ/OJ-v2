@@ -3628,7 +3628,7 @@
       "languagesFailed": "Could not load the languages.",
       "create": "Create hidden problem",
       "creating": "Creating the problem. A big package can take a few minutes.",
-      "createNeeds": "Enter a valid code, a name and a score above 0, and choose at least one language.",
+      "createNeeds": "Enter a valid code, a name, a score above 0 and valid limits, and choose at least one language.",
       "created": "The hidden problem has been created",
       "createFailed": "Could not create the problem. Try again.",
       "maybeCreated": "The server did not answer in time or failed, so the problem may have been created. Check the problem list before you try again.",

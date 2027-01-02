@@ -155,7 +155,7 @@ A reviewer accepts a suggestion that came with a package and sees the same notes
 **Judging**
 
 - **FR-009**: When a package has an interactor and a C++ testlib checker, a solution MUST pass both to be accepted.
-- **FR-010**: Header files of the package that the checker or interactor needs, directly or through another header, MUST be stored with the problem. `testlib.h` MUST NOT be; the site's own is used.
+- **FR-010**: Header files of the package that the checker or interactor needs, directly or through another header, MUST be stored with the problem, in the program that needs them. `testlib.h` MUST NOT be; the site's own is used.
 - **FR-011**: Header files MUST survive every later change of the problem, until the setter replaces or removes the program that needs them.
 - **FR-012**: A needed header that the package does not hold MUST be named in a refusal, except system headers. One included only under a condition MUST be named in a note instead.
 - **FR-013**: File names for input and output MUST be taken from the package and shown to solvers.

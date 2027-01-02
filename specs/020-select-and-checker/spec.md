@@ -1,4 +1,4 @@
-# Feature Specification: Select Boxes, Checker Settings and Editing the Sample Code
+# Feature Specification: Select Boxes and Checker Settings
 
 **Feature Branch**: `acsfid/select-and-checker`, on top of `acsfid/polygon-import` (spec 019)
 
@@ -7,8 +7,6 @@
 **Status**: Draft; the choices in it were made by the user on 2027-01-02
 
 **Input**: User description (Vietnamese, condensed): "Improve the interface of the checker settings, with select boxes for the type and the language of the checker. Improve the select boxes of the site: today the select lists look very bad and have no effects." Then, on [polygon-import-input.md](../polygon-import-input.md): "Checker A; select boxes A (not necessarily redrawn; one kind of select from a template on the web may be used, and if that is not good, make our own)."
-
-Added by the user on 2027-01-02, condensed: "When a setter edits the sample code, the page still shows that part as passed. Give it an edit button; when done, save, and it is judged again by itself (let the setter choose save, or save and judge). Judging again stays possible afterwards."
 
 Setters choose a checker by names such as `rstripped`, and give its language and kind by typing JSON from memory. A typing mistake shows only when solutions end in a system error. On the whole site about 90 select boxes come in several shapes, and their lists are drawn by the operating system: no colours of the site, no dark mode, no effect.
 
@@ -19,7 +17,6 @@ Setters choose a checker by names such as `rstripped`, and give its language and
 - **Checker kind** ("Kiểu checker"): the convention by which the setter's program is run and gives its verdict: testlib (Polygon), default, themis, cms, coci, peg.
 - **Advanced box** ("Nâng cao"): the folded field with all options as JSON.
 - **Unknown option**: one in the JSON that no field stands for.
-- **Sample code** ("Code mẫu"): the setter's right solution. **Check code**: a code with an expected result, such as too slow.
 
 ## Clarifications
 
@@ -27,7 +24,7 @@ Setters choose a checker by names such as `rstripped`, and give its language and
 
 - Q: Does the JSON field stay? → A: Yes, folded under "Nâng cao" and always in step with the fields.
 - Q: How are the select boxes renewed? → A: One kind for the whole site. A ready template from the web may be used; only if none fits is one made here.
-- Q: How is the sample code changed? → A: It is shown locked, with an edit button. Editing ends with "Lưu và chấm" or "Lưu". Judging again stays possible.
+- Q: Does this change how the sample code is edited and saved? → A: No. The user added it and took it out again on the same day.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -87,31 +84,7 @@ A setter opens a problem whose checker was set years ago with an option that no 
 3. **Given** text in the advanced box that is not valid, **Then** the page says so at the field, the other fields keep their last values, and saving is not possible.
 4. **Given** a change of the checker type, **Then** options that the new type does not use are left out; changing back before saving brings them back.
 
-### User Story 4 - The sample code never shows a result it does not have (Priority: P1)
-
-A setter changes a sample code that was accepted. From the first change until the new code has been judged, no place says that it passed.
-
-**Why this priority**: it is a fault that makes setters trust a code nobody judged.
-
-**Independent Test**: With an accepted sample code, edit, save without judging, save and judge, cancel and judge again, and read the result and the state of the part after each step.
-
-**Acceptance Scenarios**:
-
-1. **Given** a stored sample code, **Then** it is shown locked with its result, and with the buttons "Sửa" and "Chấm lại".
-2. **Given** "Sửa" was pressed, **Then** code, language and opening a file are unlocked, and "Lưu và chấm", "Lưu" and "Hủy" take the place of the two buttons.
-3. **Given** the text differs from the stored code, **Then** the old result no longer stands as the result of what is on the page, and the bar of parts says that the sample code has unsaved changes instead of that it passed.
-4. **Given** "Lưu và chấm", **Then** the code is stored and judged, the page shows that it is running and then the new result, and the code is locked again.
-5. **Given** "Lưu", **Then** the code is stored and locked, and page and bar say that it has not been judged since the change, with "Chấm lại" beside it.
-6. **Given** "Hủy" with changes, **Then** the setter is asked first; after it the stored code and its result are back.
-7. **Given** no sample code yet, **Then** the editor is open at once with "Lưu và chấm" and "Lưu".
-8. **Given** a problem without tests, **Then** only "Lưu" is offered, with the reason.
-
 ### Edge Cases
-
-- Saving fails, or somebody else saved meanwhile: the editor stays open with what was typed, as today.
-- The code is stored and starting the judging fails: the page says that it is stored and not judged, and "Chấm lại" is there.
-- A change that is undone by hand back to the stored text: the stored result counts again.
-- Ctrl+S while editing: the same as "Lưu và chấm", or "Lưu" without tests.
 
 - A value that is stored and no longer offered, such as an old language: shown as chosen with "(không còn hỗ trợ)", kept until another is chosen.
 - A list that is still loading or is empty: the box says so and does not open.
@@ -135,7 +108,7 @@ A setter changes a sample code that was accepted. From the first change until th
 - **FR-005**: Unknown options MUST be kept when saving and MUST be announced on the page.
 - **FR-006**: Opening and saving a problem without a change MUST NOT change what the judges read.
 - **FR-007**: The server MUST remain the one that decides which types, languages, kinds and options are allowed, and for whom.
-- **FR-008**: Header files that came with a package (spec 019) MUST be listed with the checker or interactor and MUST survive saving.
+- **FR-008**: A checker or interactor that came with a package (spec 019) has its header files in it, and MUST stay as it is when the settings are saved.
 
 **Select boxes**
 
@@ -147,14 +120,6 @@ A setter changes a sample code that was accepted. From the first change until th
 - **FR-014**: On phones, box and entries MUST be at least 44 px high.
 - **FR-015**: Every select box MUST offer the same values, start with the same choice and have the same effect as before.
 - **FR-016**: A new box that does not use the common kind MUST be caught by the project's checks.
-
-**Sample code**
-
-- **FR-017**: A stored sample code MUST be locked until the setter presses "Sửa". Saving MUST lock it again; a failed save MUST NOT.
-- **FR-018**: While editing, the setter MUST be able to choose "Lưu và chấm", "Lưu" and "Hủy". "Lưu và chấm" MUST be the main button and MUST start judging by itself.
-- **FR-019**: Neither the sample part nor the bar of parts nor the strip of things to do MAY show a passed state for text that differs from the stored code, or for a stored code that was not judged since it changed.
-- **FR-020**: "Chấm lại" MUST be possible for a stored code whenever there are tests and it is not being judged, whatever its last result.
-- **FR-021**: Check codes MUST offer the same choice between "Lưu và chấm" and "Lưu", and MUST follow FR-019 and FR-020.
 
 ### Key Entities
 
@@ -171,7 +136,6 @@ A setter changes a sample code that was accepted. From the first change until th
 - **SC-004**: Every select box can be used from start to end with the keyboard alone.
 - **SC-005**: In current Chrome, Edge and Safari, on computers and phones, lists show the look of the site; in any other current browser choosing works.
 - **SC-006**: Pages with select boxes do not open noticeably later: at most 100 ms more on a mid-range phone.
-- **SC-007**: In no step of editing, saving, cancelling and judging does a page show "đạt" for a sample code that was not judged in that form.
 
 ## Assumptions
 
@@ -179,3 +143,4 @@ A setter changes a sample code that was accepted. From the first change until th
 - Search inside long lists is not part of this; a box can still be searched by first letters.
 - Pickers that search on the server (people, problems) and menus that start an action are not select boxes and stay as they are.
 - The judges themselves, and what each checker does, do not change.
+- Out of scope: editing, saving and judging the sample code and the check codes. They stay as they are.

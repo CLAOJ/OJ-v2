@@ -224,3 +224,20 @@ Not done:
   up to six. If setters keep contestants waiting, start the next run of a problem when the last one ends.
 - The filter "no confirmed sample" reads every test result of the sample codes (`SampleStates` in
   `claoj/service/solution/solution.go`): about 0.3 s for 2,000 problems. Store the result with the run then.
+
+## Polygon import (spec 019)
+
+To do at release:
+
+- The API changes `judge_problemtestcase.points` to DOUBLE when it starts. Take a backup first; the top of
+  [deployment.md](deployment.md) says what to check before going back.
+- Update the API description that claoj-mcp holds: `single_tests`, `choose_scoring` and `limits_ok` of the
+  preview, `partial`, `time_limit` and `memory_limit` of the import, decimal points of tests.
+
+Not done:
+
+- Problems imported before keep a subtask around every test. There is no tool for them (the user's choice):
+  import the package again under another code.
+- A testlib checker that gives more points than a test is worth here ends in an internal error. The import
+  warns only when the package has no points.
+- Points of a single test cannot be typed by hand.

@@ -16,7 +16,7 @@ import { Label } from '@/components/ui/Label';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Textarea } from '@/components/ui/Textarea';
 import { formatDate } from '@/lib/date';
-import { usePackageWords } from '@/lib/packageNotes';
+import { usePackageWords } from '@/components/admin/problem-steps/packageNotes';
 import { searchVisibleProblems } from '@/lib/publicSearch';
 import { resultHref, reviewApi, suggestionApi, suggestionError, type Decision, type SuggestionDetail, type SuggestionError } from '@/lib/suggestions';
 import { Link } from '@/navigation';

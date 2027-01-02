@@ -5,9 +5,8 @@ new v2 (Go API + Next.js web) **side by side against the same database** — and
 how the two systems interoperate.
 
 > **Golden rule:** the database schema is owned entirely by Django (v1). v2
-> performs only row-level reads/writes and never issues DDL. A runtime guard in
-> `db.Connect()` panics on any `CREATE/ALTER/DROP`. All v2-only tables are
-> provisioned once, out of band, by `scripts/v2_runtime_tables.sql`.
+> adds tables of its own when it starts and changes one column of v1, the points of
+> a test; see the top of [deployment.md](deployment.md).
 
 ---
 
