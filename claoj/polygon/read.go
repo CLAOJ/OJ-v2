@@ -39,10 +39,13 @@ type Package struct {
 	InputFile, OutputFile string
 	Tests                 []Test
 	Groups                []Group
-	Checker, Interactor   string
+	Checker, Interactor   string      // Program gives what the judge runs
 	Statements            []Statement // the statements the package holds
 	Solution              *Solution   // the main one, nil without
 	Notes                 []Message   // seen in the package and not carried over
+
+	resources     []string // other source files, by the name problem.xml gives
+	checkerScores bool     // the checker gives points itself
 }
 
 // Test is one test. Input and Answer are empty when the package does not hold
@@ -100,7 +103,10 @@ func Read(dir string) (*Package, error) {
 	}
 
 	p := &Package{Root: root, ShortName: doc.ShortName, Names: map[string]string{},
-		InputFile: doc.Judging.InputFile, OutputFile: doc.Judging.OutputFile}
+		InputFile: strings.TrimSpace(doc.Judging.InputFile), OutputFile: strings.TrimSpace(doc.Judging.OutputFile)}
+	for _, file := range doc.Resources {
+		p.resources = append(p.resources, file.Path)
+	}
 	for _, name := range doc.Names {
 		p.Names[name.Language] = name.Value
 	}
@@ -128,27 +134,32 @@ func Read(dir string) (*Package, error) {
 		return nil, err
 	}
 
-	var tests *xmlTestset
-	for i, set := range doc.Judging.Testsets {
-		if set.Name == "tests" && tests == nil {
-			tests = &doc.Judging.Testsets[i]
+	sets := doc.Judging.Testsets
+	if len(sets) == 0 {
+		return nil, badPackage("problem.xml has no testset")
+	}
+	// The name does not matter when there is only one.
+	at := slices.IndexFunc(sets, func(set xmlTestset) bool { return set.Name == "tests" })
+	if at < 0 && len(sets) > 1 {
+		names := listed(sets, func(set xmlTestset) string { return shownName(set.Name) })
+		return nil, refusal(codeTestsetsUnnamed,
+			fmt.Sprintf("The package has the testsets %s and none is called tests, so it is not clear which one to use.", names),
+			map[string]string{"names": names})
+	}
+	at = max(at, 0)
+	for i, set := range sets {
+		if i == at {
 			continue
 		}
 		p.note(message(codeExtraTestset,
 			fmt.Sprintf("The testset %s is not imported.", shownName(set.Name)),
 			map[string]string{"name": short(set.Name)}))
 	}
-	if tests == nil {
-		return nil, badPackage(`problem.xml has no testset named "tests"`)
-	}
-	if err := p.readTests(dir, tests); err != nil {
+	if err := p.readTests(dir, &sets[at]); err != nil {
 		return nil, err
 	}
-	if p.InputFile != "" || p.OutputFile != "" {
-		p.note(message(codeFileInputOutput,
-			fmt.Sprintf("The problem reads %s and writes %s: on CLAOJ a solution uses standard input and output.",
-				shownName(p.InputFile), shownName(p.OutputFile)),
-			map[string]string{"input": short(p.InputFile), "output": short(p.OutputFile)}))
+	if err := p.checkFileNames(); err != nil {
+		return nil, err
 	}
 	for _, file := range doc.Resources {
 		for _, asset := range file.Assets {
@@ -241,6 +252,10 @@ func (p *Package) readPrograms(dir string, doc xmlProblem) error {
 		}
 		if doc.Checker.Type == "testlib" && isCppSource(file) {
 			p.Checker = file
+		} else if doc.Interactor != nil {
+			p.note(message(codeCheckerNotRun,
+				fmt.Sprintf("The checker %s is not a C++ testlib checker: the interactor alone decides the verdict.", shownName(doc.Checker.Source.Path)),
+				map[string]string{"file": short(doc.Checker.Source.Path)}))
 		} else {
 			p.note(message(codeCheckerByHand,
 				fmt.Sprintf("The checker %s is not a C++ testlib checker: set it on CLAOJ by hand.", shownName(doc.Checker.Source.Path)),
@@ -271,9 +286,48 @@ func (p *Package) readPrograms(dir string, doc xmlProblem) error {
 				map[string]string{"file": short(doc.Interactor.Source.Path)})
 		}
 		p.Interactor = file
-		if doc.Checker != nil {
-			p.note(message(codeInteractorAndChecker,
-				"The package has an interactor and a checker: on CLAOJ the interactor alone decides the verdict.", nil))
+		// The judge keeps both in one folder.
+		if p.Checker != "" && p.Checker != file && strings.EqualFold(path.Base(p.Checker), path.Base(file)) {
+			return badPackage(fmt.Sprintf("the checker and the interactor have the same file name %s", shownName(path.Base(file))))
+		}
+	}
+	for _, file := range []string{p.Checker, p.Interactor} {
+		if file == "" {
+			continue
+		}
+		source, notes, err := p.Program(dir, file)
+		if err != nil {
+			return err
+		}
+		for _, n := range notes {
+			p.note(n)
+		}
+		if file == p.Checker {
+			p.checkerScores = givesPoints(source)
+		}
+	}
+	return nil
+}
+
+var ioNameRe = regexp.MustCompile(`^[\pL\pN_][\pL\pN_.+-]{0,99}$`)
+
+// checkFileNames refuses names for input and output that the judge cannot give a
+// solution in its own folder.
+func (p *Package) checkFileNames() error {
+	if p.InputFile == "" && p.OutputFile == "" {
+		return nil
+	}
+	if p.Interactor != "" {
+		p.InputFile, p.OutputFile = "", ""
+		p.note(message(codeIOWithInteractor,
+			"The package names files for input and output: with an interactor a solution uses standard input and output.", nil))
+		return nil
+	}
+	for _, name := range []string{p.InputFile, p.OutputFile} {
+		if name != "" && !ioNameRe.MatchString(name) || name != "" && p.InputFile == p.OutputFile {
+			return refusal(codeBadIOName,
+				fmt.Sprintf("%s cannot be the name of an input or output file here: use two plain names without a folder on Polygon and build the package again.", shownName(name)),
+				map[string]string{"file": short(name)})
 		}
 	}
 	return nil

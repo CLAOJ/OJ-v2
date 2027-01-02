@@ -41,6 +41,9 @@ func main() {
 		if err := models.MigrateV2Owned(db.DB); err != nil {
 			log.Fatalf("db: migrate v2 tables: %v", err)
 		}
+		if err := models.WidenTestPoints(context.Background(), db.DB); err != nil {
+			log.Fatalf("db: decimal points for tests: %v", err)
+		}
 		if err := achievement.Seed(db.DB); err != nil {
 			log.Fatalf("db: seed achievements: %v", err)
 		}

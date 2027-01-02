@@ -8,6 +8,14 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// picture is the address of the one picture that can be shown.
+func picture(name string) string {
+	if name == "shown.png" {
+		return "/api/media/1.png"
+	}
+	return ""
+}
+
 func TestMarkdown(t *testing.T) {
 	files := map[string]string{"example.01": "3\n1  2_3\n\n\n4\n", "example.01.a": "UD\n", "ticks": "```\n"}
 	read := func(name string) (string, bool) {
@@ -40,6 +48,7 @@ func TestMarkdown(t *testing.T) {
 		"unknown stays":     {`a \foo{b} c`, `a \foo{b} c`},
 		"links":             {`\url{http://a.b/c_d} \href{http://x.y}{z}`, "<http://a.b/c_d> [z](http://x.y)"},
 		"picture":           {`\begin{center}\includegraphics[width=5cm]{pic_1.png}\end{center}`, "**[Picture: `pic_1.png`]**"},
+		"shown picture":     {`a \includegraphics{ shown.png } b`, "a\n\n![](/api/media/1.png)\n\nb"},
 		"dropped":           {`\vspace{5mm}\noindent a \centering b`, "a b"},
 		"itemize":           {"A:\n\\begin{itemize}\n\\item a\n\n\\item b\nc\n\n  d\n\\end{itemize}\nB", "A:\n\n- a\n- b\n  c\n\n  d\n\nB"},
 		"enumerate, nested": {"\\begin{enumerate}[a)]\\item x\\begin{itemize}\\item y\\end{itemize}\\item z\\end{enumerate}", "1. x\n\n   - y\n2. z"},
@@ -68,7 +77,7 @@ func TestMarkdown(t *testing.T) {
 		"command at the end": {`a\`, `a`},
 		"empty":              {"", ""},
 	} {
-		t.Run(name, func(t *testing.T) { require.Equal(t, test.want, Markdown(test.tex, read)) })
+		t.Run(name, func(t *testing.T) { require.Equal(t, test.want, Markdown(test.tex, read, picture)) })
 	}
 }
 
@@ -85,7 +94,7 @@ func TestMarkdownHostile(t *testing.T) {
 			t.Parallel()
 			source := strings.Repeat(part, 1<<20/len(part))
 			start := time.Now()
-			out := Markdown(source, read)
+			out := Markdown(source, read, picture)
 			require.Less(t, time.Since(start), 10*time.Second)
 			require.Less(t, len(out), 100<<20)
 		})
@@ -100,6 +109,6 @@ func TestMarkdownHostileVerb(t *testing.T) {
 	}
 	source.WriteString(strings.Repeat("x", 7<<20))
 	start := time.Now()
-	Markdown(source.String(), nil)
+	Markdown(source.String(), nil, picture)
 	require.Less(t, time.Since(start), 2*time.Second)
 }

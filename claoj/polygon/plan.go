@@ -1,13 +1,16 @@
 package polygon
 
-// plan.go decides the subtasks of a package: which tests each one holds, and which
-// of the earlier ones its points depend on. The judge numbers subtasks from 1 and
-// only waits for earlier ones, so a group another group needs is placed first, and a
-// group that is worth nothing holds no subtask of its own.
+// plan.go decides what the tests of a package are scored as: tests on their own, and
+// subtasks with the earlier ones their points depend on. The judge numbers subtasks
+// from 1, does not count the tests between them, and only waits for earlier ones, so
+// a group another group needs is placed first, and a group that is worth nothing
+// holds nothing.
 
 import (
 	"fmt"
+	"maps"
 	"math"
+	"slices"
 	"strconv"
 )
 
@@ -15,12 +18,13 @@ const (
 	policyCompleteGroup = "complete-group"
 	policyEachTest      = "each-test"
 	// The kinds a message names, so a page can word one code in either language.
-	kindTest  = "test"
 	kindGroup = "group"
 	kindTests = "tests"
-	// noPointsTotal is what a problem with no points anywhere is worth.
-	noPointsTotal = 100
-	// pointsTolerance is how far a total may sit from a whole number of points.
+	// sharedPoints is what groups without any points are worth together.
+	sharedPoints = 100
+	// maxPoints is what a test or a subtask is worth at most.
+	maxPoints = 1e6
+	// pointsTolerance is how far apart two totals may be and still be the same.
 	pointsTolerance = 1e-9
 )
 
@@ -32,38 +36,50 @@ var maxNeeds = 300000
 // names them as lower-case English words.
 var statementLanguages = []string{"vietnamese", "english"}
 
-// Subtask is one group of tests judged on its own, with the earlier subtasks its
-// points depend on. Tests holds positions in Package.Tests.
-type Subtask struct {
-	Points int   `json:"points"`
-	Tests  []int `json:"tests"`
-	Needs  []int `json:"needs"`
+// Entry is one thing that gives points: a test on its own, or a subtask, whose tests
+// score together once the subtasks it needs are right. Tests holds positions in
+// Package.Tests, and Needs numbers of subtasks.
+type Entry struct {
+	Single bool
+	Points float64
+	Tests  []int
+	Needs  []int
 }
 
-// piece is one subtask a unit holds.
+// Plan is how a package is scored.
+type Plan struct {
+	Entries []Entry
+	Notes   []Message // with those of the package at most maxNotes
+	// Choose says that the package has neither points nor groups: whether a partly
+	// right solution gets points is for the setter to choose.
+	Choose bool
+}
+
+// piece is one test or subtask a unit holds.
 type piece struct {
-	points int
+	points float64
 	tests  []int
 }
 
-// unit is one group of tests, or the tests that have no group, that becomes one
-// or more subtasks. It holds no piece when it is worth nothing.
+// unit is one group of tests, or the tests that have no group. It holds no piece
+// when it is worth nothing.
 type unit struct {
 	name   string
+	each   bool     // every piece is one test that gives its own points
 	needs  []string // groups problem.xml names, which are not looked up until later
 	pieces []piece
 }
 
-// Subtasks decides the subtasks of the package, and the messages to show beside
-// them, which with Notes are at most maxNotes. A test that is scored and has no file of its own is refused.
-func (p *Package) Subtasks() ([]Subtask, []Message, error) {
-	subtasks, notes, err := p.plan()
+// Plan decides how the package is scored. A test that is scored and has no file of
+// its own is refused.
+func (p *Package) Plan() (Plan, error) {
+	plan, err := p.plan()
 	if err != nil {
-		return nil, nil, err
+		return Plan{}, err
 	}
 	missing := map[int]bool{}
-	for _, sub := range subtasks {
-		for _, i := range sub.Tests {
+	for _, entry := range plan.Entries {
+		for _, i := range entry.Tests {
 			if p.Tests[i].Input == "" || p.Tests[i].Answer == "" {
 				missing[p.Tests[i].Index] = true
 			}
@@ -73,11 +89,12 @@ func (p *Package) Subtasks() ([]Subtask, []Message, error) {
 		tests := ascending(missing, len(p.Tests))
 		text := numbersText(tests)
 		subject, verb, pronoun := testsOf(tests)
-		return nil, nil, refusal(codeNeedsFull,
+		return Plan{}, refusal(codeNeedsFull,
 			fmt.Sprintf("%s %s scored and the package holds no file for %s: %s", subject, verb, pronoun, needFullPackage),
 			map[string]string{"tests": text})
 	}
-	return subtasks, notes[:min(len(notes), max(0, maxNotes-len(p.Notes)))], nil
+	plan.Notes = plan.Notes[:min(len(plan.Notes), max(0, maxNotes-len(p.Notes)))]
+	return plan, nil
 }
 
 // Statement is the statement the import uses: a PDF in Vietnamese, else in
@@ -101,10 +118,10 @@ func (p *Package) Statement() (Statement, bool) {
 	return Statement{}, false
 }
 
-func (p *Package) plan() ([]Subtask, []Message, error) {
-	units, notes, err := p.units()
+func (p *Package) plan() (Plan, error) {
+	units, notes, choose, err := p.units()
 	if err != nil {
-		return nil, nil, err
+		return Plan{}, err
 	}
 
 	byName := map[string]int{}
@@ -114,60 +131,73 @@ func (p *Package) plan() ([]Subtask, []Message, error) {
 	for _, u := range units {
 		for _, on := range u.needs {
 			if _, known := byName[on]; !known {
-				return nil, nil, unknownGroup(u.name, on)
+				return Plan{}, unknownGroup(u.name, on)
 			}
 		}
 	}
 	ordered, stuck := place(units, byName)
 	if len(stuck) > 0 {
-		return nil, nil, circular(units, stuck)
+		return Plan{}, circular(units, stuck)
 	}
 
 	// Every unit is placed, so a unit comes after every unit it needs, and the needs
 	// of a group worth nothing are known by the time it is placed.
-	numbers := map[int][]int{}  // the subtask numbers each unit holds
-	resolved := map[int][]int{} // the subtask numbers each unit waits for
-	allNeeds := 0
-	var subtasks []Subtask
+	waits := make([]map[int]bool, len(units)) // the units with points each unit waits for
+	tied := make([]bool, len(units))          // it waits for a unit, or one waits for it
 	for _, i := range ordered {
-		wanted := map[int]bool{}
+		waits[i] = map[int]bool{}
 		for _, on := range units[i].needs {
 			j := byName[on]
-			if len(units[j].pieces) == 0 {
-				// A group worth nothing has no subtask to wait for, so what it needs
-				// becomes what the group that needs it needs.
-				notes = append(notes, needsLeftOut(units[i].name, units[j].name))
-				for _, n := range resolved[j] {
-					wanted[n] = true
-				}
+			if len(units[j].pieces) > 0 {
+				waits[i][j] = true
 				continue
 			}
+			// A group worth nothing has nothing to wait for, so what it needs
+			// becomes what the group that needs it needs.
+			notes = append(notes, needsLeftOut(units[i].name, units[j].name))
+			maps.Copy(waits[i], waits[j])
+		}
+		if len(units[i].pieces) > 0 {
+			for j := range waits[i] {
+				tied[i], tied[j] = true, true
+			}
+		}
+	}
+
+	numbers := make([][]int, len(units)) // the subtask numbers each unit holds
+	allNeeds, subtasks := 0, 0
+	var entries []Entry
+	for _, i := range ordered {
+		u := units[i]
+		// Only a subtask can wait or be waited for.
+		single := u.each && !tied[i]
+		if u.each && tied[i] && len(u.pieces) > 0 {
+			notes = append(notes, splitGroup(u.name))
+		}
+		wanted := map[int]bool{}
+		for j := range waits[i] {
 			for _, n := range numbers[j] {
 				wanted[n] = true
 			}
 		}
-		needs := ascending(wanted, len(subtasks))
-		// A group without a subtask keeps its list once, for the groups that need it.
-		if allNeeds += len(needs) * max(1, len(units[i].pieces)); allNeeds > maxNeeds {
-			return nil, nil, badPackage(fmt.Sprintf("the subtasks need more than the %d earlier subtasks allowed in all", maxNeeds))
+		needs := ascending(wanted, subtasks)
+		if allNeeds += len(needs) * len(u.pieces); allNeeds > maxNeeds {
+			return Plan{}, badPackage(fmt.Sprintf("the subtasks need more than the %d earlier subtasks allowed in all", maxNeeds))
 		}
-
-		mine := make([]int, 0, len(units[i].pieces))
-		for _, part := range units[i].pieces {
-			mine = append(mine, len(subtasks)+1)
-			subtasks = append(subtasks, Subtask{
-				Points: part.points,
-				Tests:  append([]int{}, part.tests...),
-				Needs:  append([]int{}, needs...),
-			})
+		for _, part := range u.pieces {
+			entry := Entry{Single: single, Points: part.points, Tests: slices.Clone(part.tests)}
+			if !single {
+				subtasks++
+				numbers[i] = append(numbers[i], subtasks)
+				entry.Needs = append([]int{}, needs...)
+			}
+			entries = append(entries, entry)
 		}
-		resolved[i] = needs
-		numbers[i] = mine
 	}
-	if len(subtasks) == 0 {
-		return nil, nil, groupsWithoutPoints()
+	if len(entries) == 0 {
+		return Plan{}, groupsWithoutPoints()
 	}
-	return subtasks, notes, nil
+	return Plan{Entries: entries, Notes: notes, Choose: choose}, nil
 }
 
 // place orders the units so that every unit comes after the ones it needs, taking
@@ -208,7 +238,8 @@ func ready(u *unit, byName map[string]int, placed map[int]bool) bool {
 }
 
 // units decides what every group of tests is worth and which groups it needs.
-func (p *Package) units() ([]*unit, []Message, error) {
+// choose is Plan.Choose.
+func (p *Package) units() (units []*unit, notes []Message, choose bool, err error) {
 	anyPoints, anyGroup := false, len(p.Groups) > 0
 	for _, group := range p.Groups {
 		anyPoints = anyPoints || group.Points > 0
@@ -217,15 +248,16 @@ func (p *Package) units() ([]*unit, []Message, error) {
 		anyPoints = anyPoints || test.Points > 0
 		anyGroup = anyGroup || test.Group != ""
 	}
-	switch {
-	case !anyPoints && !anyGroup:
-		all := make([]int, len(p.Tests))
-		for i := range all {
-			all[i] = i
+	if !anyPoints && p.checkerScores {
+		notes = append(notes, message(codeCheckerPoints,
+			"The package has no points and its checker gives points itself: a checker that gives more than a test is worth here ends in an error.", nil))
+	}
+	if !anyPoints && !anyGroup {
+		all := &unit{each: true}
+		for i := range p.Tests {
+			all.pieces = append(all.pieces, piece{points: 1, tests: []int{i}})
 		}
-		return []*unit{{pieces: []piece{{points: noPointsTotal, tests: all}}}}, nil, nil
-	case !anyPoints:
-		return nil, nil, groupsWithoutPoints()
+		return []*unit{all}, notes, true, nil
 	}
 
 	// The tests of one group can be apart in the list, so the order is the one in
@@ -248,18 +280,33 @@ func (p *Package) units() ([]*unit, []Message, error) {
 		}
 	}
 
-	var units []*unit
-	var notes []Message
+	// Without any points every group with tests gets the same.
+	shared := 0.0
+	if !anyPoints {
+		shared = math.Max(1, math.Floor(sharedPoints/float64(len(members))))
+		notes = append(notes, pointsShared(shared))
+	}
+
 	leftOut := map[int]bool{}
 	for _, name := range order {
 		group, listed := groups[name]
 		tests := members[name]
+		points := func(i int) float64 { return p.Tests[i].Points }
+		if shared > 0 {
+			group.Points = shared
+			if name == "" && !listed {
+				group.Policy = policyCompleteGroup
+			}
+			if group.Policy == policyEachTest {
+				points = func(int) float64 { return shared / float64(len(tests)) }
+			}
+		}
 		out := &unit{name: name, needs: uniqueNeeds(group.DependsOn)}
 		units = append(units, out)
 
 		policy := group.Policy
 		if policy == "" {
-			// Tests without a group are each their own subtask; a named group is
+			// Tests without a group each stand on their own; a named group is
 			// all-or-nothing, and the package did not say so.
 			if name != "" || listed {
 				policy = policyCompleteGroup
@@ -275,41 +322,38 @@ func (p *Package) units() ([]*unit, []Message, error) {
 		}
 		sum := 0.0
 		for _, i := range tests {
-			sum += p.Tests[i].Points
+			sum += points(i)
 		}
 
 		switch policy {
 		case policyEachTest:
+			out.each = true
 			if group.Points > 0 && sum == 0 {
-				return nil, nil, eachTestWithoutPoints(name, group.Points)
+				return nil, nil, false, eachTestWithoutPoints(name, group.Points)
 			}
 			if group.Points > 0 && math.Abs(group.Points-sum) > pointsTolerance {
 				notes = append(notes, pointsDiffer(name, group.Points, sum, kindTests))
 			}
 			for _, i := range tests {
-				worth, err := whole(kindTest, strconv.Itoa(p.Tests[i].Index), p.Tests[i].Points)
-				if err != nil {
-					return nil, nil, err
-				}
-				if worth == 0 {
+				if points(i) < pointsTolerance {
 					leftOut[p.Tests[i].Index] = true
 					continue
 				}
-				out.pieces = append(out.pieces, piece{points: worth, tests: []int{i}})
+				out.pieces = append(out.pieces, piece{points: points(i), tests: []int{i}})
 			}
 		case policyCompleteGroup:
-			total := sum
+			// Adding decimals leaves a rest far behind the point.
+			worth := math.Round(sum*1e9) / 1e9
 			if group.Points > 0 {
-				total = group.Points
-				if sum > 0 && math.Abs(total-sum) > pointsTolerance {
+				worth = group.Points
+				if sum > 0 && math.Abs(worth-sum) > pointsTolerance {
 					notes = append(notes, pointsDiffer(name, group.Points, sum, kindGroup))
 				}
 			}
-			worth, err := whole(kindGroup, name, total)
-			if err != nil {
-				return nil, nil, err
+			if worth > maxPoints {
+				return nil, nil, false, badPackage(fmt.Sprintf("the group %s is worth more than %d points", shownName(name), int(maxPoints)))
 			}
-			if worth == 0 {
+			if worth < pointsTolerance {
 				for _, i := range tests {
 					leftOut[p.Tests[i].Index] = true
 				}
@@ -317,7 +361,7 @@ func (p *Package) units() ([]*unit, []Message, error) {
 			}
 			out.pieces = append(out.pieces, piece{points: worth, tests: tests})
 		default:
-			return nil, nil, refusal(codeUnknownPolicy,
+			return nil, nil, false, refusal(codeUnknownPolicy,
 				fmt.Sprintf("The group %s has the unknown points policy %s: use complete-group or each-test on Polygon and build the package again.",
 					shownName(name), shownName(policy)),
 				map[string]string{"group": shownName(name), "policy": short(policy)})
@@ -326,21 +370,19 @@ func (p *Package) units() ([]*unit, []Message, error) {
 	if len(leftOut) > 0 {
 		notes = append(notes, zeroPoints(ascending(leftOut, len(p.Tests))))
 	}
-	return units, notes, nil
+	return units, notes, false, nil
 }
 
-// whole is the points of one test or one group as a whole number, or the refusal
-// that says CLAOJ needs whole points.
-func whole(kind, name string, value float64) (int, error) {
-	rounded := math.Round(value)
-	if math.Abs(value-rounded) > pointsTolerance {
-		points := pointsText(value)
-		return 0, refusal(codeNotWhole,
-			fmt.Sprintf("%s is worth %s points, and CLAOJ needs whole points: change it on Polygon and build the package again",
-				whatIs(kind, name), points),
-			map[string]string{"kind": kind, "name": short(name), "points": points})
-	}
-	return int(rounded), nil
+func pointsShared(points float64) Message {
+	return message(codePointsShared,
+		fmt.Sprintf("The package has groups and no points, so every group is worth %s points", pointsText(points)),
+		map[string]string{"points": pointsText(points)})
+}
+
+func splitGroup(name string) Message {
+	return message(codeSplitGroup,
+		fmt.Sprintf("Every test of the group %s is a subtask of its own, because the group needs another or another needs it", shownName(name)),
+		map[string]string{"group": shownName(name)})
 }
 
 func zeroPoints(tests []int) Message {
@@ -423,14 +465,6 @@ func testsOf(numbers []int) (subject, verb, pronoun string) {
 	return "Tests " + numbersText(numbers), "are", "them"
 }
 
-// whatIs names what a message is about: a test by its number, a group by its name.
-func whatIs(kind, name string) string {
-	if kind == kindTest {
-		return "Test " + name
-	}
-	return "The group " + shownName(name)
-}
-
 // numbersText lists numbers in the order they are given.
 func numbersText(numbers []int) string { return listed(numbers, strconv.Itoa) }
 
@@ -447,4 +481,4 @@ func uniqueNeeds(names []string) []string {
 	return out
 }
 
-func pointsText(value float64) string { return strconv.FormatFloat(value, 'g', -1, 64) }
+func pointsText(value float64) string { return strconv.FormatFloat(value, 'f', -1, 64) }

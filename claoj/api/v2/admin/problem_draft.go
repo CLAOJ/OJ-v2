@@ -17,6 +17,7 @@ import (
 
 	"github.com/CLAOJ/claoj/config"
 	"github.com/CLAOJ/claoj/db"
+	"github.com/CLAOJ/claoj/media"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/polygon"
 	"github.com/CLAOJ/claoj/problemdata"
@@ -50,8 +51,13 @@ type ProblemDraft struct {
 	AuthorIDs      []uint
 	SuggesterID    *uint
 
-	sample     *solution.Input  // the sample code, nil without one
-	sampleNote *polygon.Message // why the package gave none
+	// Of a package: what is left to look at, and whether Partial is for the setter to choose.
+	Notes         []polygon.Message
+	ChooseScoring bool
+
+	sample   *solution.Input // the sample code, nil without one
+	pictures []string        // files that describe puts into the description
+	describe func(address func(file string) string) string
 
 	grading      problemdata.Grading
 	saveTests    func(models.Problem) error // writes the data row and the test files
@@ -153,6 +159,20 @@ func (d ProblemDraft) Create(ctx context.Context) (created Created, err error) {
 			claimed(filepath.Join(config.C.App.ProblemDataRoot, d.Code), func() error { return problemdata.Remove(d.Code) })
 			return nil
 		}},
+		{"the pictures", func() error {
+			addresses := map[string]string{}
+			for _, file := range d.pictures {
+				url, err := storePicture(ctx, file, d.owner(), &undo)
+				if err != nil {
+					return err
+				}
+				addresses[file] = url
+			}
+			if len(addresses) > 0 {
+				d.Description = d.describe(func(file string) string { return addresses[file] })
+			}
+			return nil
+		}},
 		{"", func() error {
 			undo = append(undo, func() error { return deleteMarked(d.Code, mark) })
 			created, err := problem.NewProblemService().CreateProblem(problem.CreateProblemRequest{
@@ -243,8 +263,26 @@ func (d ProblemDraft) Create(ctx context.Context) (created Created, err error) {
 	}
 	finished = true
 	// Undo holds d for as long as the caller keeps it: an exam does so for all its problems.
-	d.saveTests, d.savePrograms, d.PDF = nil, nil, nil
+	d.saveTests, d.savePrograms, d.describe, d.PDF = nil, nil, nil, nil
 	return Created{ID: made.ID, Code: made.Code, Undo: undoAll}, nil
+}
+
+// storePicture stores a picture as if owner had uploaded it, and adds how to take it back.
+func storePicture(ctx context.Context, file string, owner uint, undo *[]func() error) (string, error) {
+	picture, err := os.Open(file)
+	if err != nil {
+		return "", err
+	}
+	defer picture.Close()
+	url, remove, err := media.Store(ctx, picture)
+	if err != nil {
+		return "", err
+	}
+	*undo = append(*undo, func() error { return errors.Join(media.Forget(url), remove(context.WithoutCancel(ctx))) })
+	if owner != 0 {
+		media.Record(owner, url, filepath.Base(file))
+	}
+	return url, nil
 }
 
 // owner is the judge_profile.id of who the problem is from.

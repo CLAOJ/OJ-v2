@@ -26,13 +26,13 @@ import (
 
 // TestCaseItem represents a test case in the response
 type TestCaseItem struct {
-	ID         uint   `json:"id"`
-	Order      int    `json:"order"`
-	Type       string `json:"type"`
-	Points     *int   `json:"points"`
-	IsPretest  bool   `json:"is_pretest"`
-	InputFile  string `json:"input_file"`
-	OutputFile string `json:"output_file"`
+	ID         uint     `json:"id"`
+	Order      int      `json:"order"`
+	Type       string   `json:"type"`
+	Points     *float64 `json:"points"`
+	IsPretest  bool     `json:"is_pretest"`
+	InputFile  string   `json:"input_file"`
+	OutputFile string   `json:"output_file"`
 	// BatchDependencies is the raw v1 column (e.g. "1,2"): the batches whose
 	// output this batch consumes. The web client only echoes it.
 	BatchDependencies string `json:"batch_dependencies"`
@@ -108,12 +108,12 @@ type AdminProblemDataUploadRequest struct {
 	ZipData string `json:"zip_data"`
 	// Or individual test cases
 	TestCases []struct {
-		Order      int    `json:"order" binding:"required"`
-		Type       string `json:"type"`        // C=case, S=batch start, E=batch end
-		InputData  string `json:"input_data"`  // base64
-		OutputData string `json:"output_data"` // base64
-		Points     *int   `json:"points"`
-		IsPretest  bool   `json:"is_pretest"`
+		Order      int      `json:"order" binding:"required"`
+		Type       string   `json:"type"`        // C=case, S=batch start, E=batch end
+		InputData  string   `json:"input_data"`  // base64
+		OutputData string   `json:"output_data"` // base64
+		Points     *float64 `json:"points"`
+		IsPretest  bool     `json:"is_pretest"`
 	} `json:"test_cases"`
 	// Custom file uploads (base64)
 	CustomCheckerData string `json:"custom_checker_data"`
@@ -156,6 +156,13 @@ func AdminProblemDataUpload(c *gin.Context) {
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
+	}
+
+	for _, tc := range req.TestCases {
+		if tc.Points != nil && !(*tc.Points >= 0 && *tc.Points <= maxTestPoints) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "points must be 0 to 1000000"})
+			return
+		}
 	}
 
 	var archive *utils.ProblemDataArchive
@@ -258,7 +265,7 @@ func saveArchive(tx *gorm.DB, archive *utils.ProblemDataArchive, testCaseDir str
 			return err
 		}
 
-		points := 1 // v1 refuses a case without points; 0 would score nothing
+		points := 1.0 // v1 refuses a case without points; 0 would score nothing
 		testCase := models.ProblemTestCase{
 			DatasetID:   problemID,
 			Order:       i,
@@ -297,12 +304,12 @@ func saveArchive(tx *gorm.DB, archive *utils.ProblemDataArchive, testCaseDir str
 }
 
 func handleIndividualTestCases(tx *gorm.DB, testCases []struct {
-	Order      int    `json:"order" binding:"required"`
-	Type       string `json:"type"`
-	InputData  string `json:"input_data"`
-	OutputData string `json:"output_data"`
-	Points     *int   `json:"points"`
-	IsPretest  bool   `json:"is_pretest"`
+	Order      int      `json:"order" binding:"required"`
+	Type       string   `json:"type"`
+	InputData  string   `json:"input_data"`
+	OutputData string   `json:"output_data"`
+	Points     *float64 `json:"points"`
+	IsPretest  bool     `json:"is_pretest"`
 }, testCaseDir string, problemID uint, checker, checkerArgs string) error {
 	// Delete existing test cases
 	if err := tx.Where("dataset_id = ?", problemID).Delete(&models.ProblemTestCase{}).Error; err != nil {
@@ -446,7 +453,7 @@ func adminProblemDataUploadForm(c *gin.Context, problem models.Problem) {
 			if err := os.WriteFile(filepath.Join(testCaseDir, out), []byte(output), 0600); err != nil {
 				return err
 			}
-			points := 1 // v1 refuses a case without points; 0 would score nothing
+			points := 1.0 // v1 refuses a case without points; 0 would score nothing
 			return tx.Create(&models.ProblemTestCase{
 				DatasetID: problem.ID, Order: maxOrder + 1, Type: "C", Points: &points,
 				InputFile: in, OutputFile: out, Checker: pd.Checker, CheckerArgs: pd.CheckerArgs,
@@ -495,9 +502,9 @@ func adminProblemDataUploadForm(c *gin.Context, problem models.Problem) {
 		// subtask_points > 0 appends the files as one new batch (subtask)
 		// instead of replacing every test case.
 		if sp := c.PostForm("subtask_points"); sp != "" {
-			points, perr := strconv.Atoi(sp)
-			if perr != nil || points < 1 {
-				c.JSON(http.StatusBadRequest, gin.H{"error": "subtask_points must be a positive integer"})
+			points, perr := strconv.ParseFloat(sp, 64)
+			if perr != nil || !(points > 0 && points <= maxTestPoints) {
+				c.JSON(http.StatusBadRequest, gin.H{"error": "subtask_points must be a number above 0 and at most 1000000"})
 				return
 			}
 			err = db.DB.Transaction(func(tx *gorm.DB) error {
@@ -694,9 +701,12 @@ func saveGradingForm(c *gin.Context, form *multipart.Form, pd models.ProblemData
 	c.JSON(http.StatusOK, gin.H{"message": "grading updated", "problem": code})
 }
 
+// maxTestPoints limits what one test or subtask is worth.
+const maxTestPoints = 1e6
+
 // appendSubtask adds the archive's cases after the existing rows, wrapped in
 // S/E rows so the judge scores them as one batch worth points.
-func appendSubtask(tx *gorm.DB, archive *utils.ProblemDataArchive, testCaseDir string, problemID uint, points int, pretest bool) error {
+func appendSubtask(tx *gorm.DB, archive *utils.ProblemDataArchive, testCaseDir string, problemID uint, points float64, pretest bool) error {
 	var order int
 	if err := tx.Model(&models.ProblemTestCase{}).Where("dataset_id = ?", problemID).
 		Select("COALESCE(MAX(`order`), 0)").Scan(&order).Error; err != nil {
@@ -870,7 +880,7 @@ func judgeCases(rows []models.ProblemTestCase) ([]problemdata.Case, error) {
 		batch = nil
 		return nil
 	}
-	points := func(r models.ProblemTestCase) int {
+	points := func(r models.ProblemTestCase) float64 {
 		if r.Points != nil && *r.Points > 0 {
 			return *r.Points
 		}

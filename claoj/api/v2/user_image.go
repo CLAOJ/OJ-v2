@@ -12,15 +12,13 @@ import (
 
 	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/db"
+	"github.com/CLAOJ/claoj/media"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/storage"
 	"github.com/gin-gonic/gin"
 )
 
-const (
-	userImagePageSize = 24
-	maxUserImageName  = 100
-)
+const userImagePageSize = 24
 
 // Every column an uploaded image can be shown from. An image found in one of
 // them is never deleted.
@@ -45,19 +43,10 @@ var imageColumns = []struct{ table, column string }{
 	{"achievement", "icon"},
 }
 
-// recordUserImage remembers who uploaded an image. The upload already
-// succeeded, so a failure here only leaves it out of the uploader's list.
+// recordUserImage remembers that the caller uploaded an image.
 func recordUserImage(c *gin.Context, url, name string) {
-	profileID, ok := auth.CurrentProfileID(c)
-	if !ok {
-		return
-	}
-	short := []rune(strings.TrimSpace(path.Base(strings.ReplaceAll(strings.ToValidUTF8(name, ""), `\`, "/"))))
-	if len(short) > maxUserImageName {
-		short = short[:maxUserImageName]
-	}
-	if err := db.DB.Create(&models.UserImage{ProfileID: profileID, URL: url, Name: string(short)}).Error; err != nil {
-		log.Printf("user image: profile %d: %v", profileID, err)
+	if profileID, ok := auth.CurrentProfileID(c); ok {
+		media.Record(profileID, url, name)
 	}
 }
 
@@ -153,7 +142,7 @@ func UserImageDelete(c *gin.Context) {
 
 	// The file first: if that fails the row stays and the user can try again.
 	if strings.HasPrefix(image.URL, "/api/media/") {
-		err = os.Remove(filepath.Join(markdownMediaDir, name))
+		err = os.Remove(filepath.Join(media.Dir, name))
 		if errors.Is(err, os.ErrNotExist) {
 			err = nil
 		}

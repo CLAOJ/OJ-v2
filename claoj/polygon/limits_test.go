@@ -31,7 +31,9 @@ func messagesOf(t *testing.T, p *Package, err error) []Message {
 	var notes, more []Message
 	if err == nil {
 		notes = p.Notes
-		_, more, err = p.Subtasks()
+		var plan Plan
+		plan, err = p.Plan()
+		more = plan.Notes
 	}
 	all := append(append([]Message{}, notes...), more...)
 	if err != nil {
@@ -52,7 +54,8 @@ func TestReadMessagesStayShort(t *testing.T) {
 	good := polygonXML(testsetXML(testsMixed, groupsTwo), checkerTestlibCpp+interactorCpp)
 	for name, c := range map[string]struct{ old, new, code string }{
 		"testset":        {`</judging>`, `<testset name="` + long + `"/></judging>`, "extra_testset"},
-		"input file":     {`input-file=""`, `input-file="` + long + `"`, "file_io"},
+		"input file":     {`input-file=""`, `input-file="` + long + `"`, "io_with_interactor"},
+		"testset names":  {`<testset name="tests">`, `<testset name="` + long + `"/><testset name="a">`, "testsets_unnamed"},
 		"resource":       {`<file path="files/testlib.h" type="h.g++"/>`, `<file path="` + long + `"><assets><asset name="solution"/></assets></file>`, "compiled_with"},
 		"statement":      {`statements/english/problem.tex`, long, "bad_package"},
 		"checker":        {`files/check.cpp`, long, "bad_package"},
@@ -105,7 +108,7 @@ func TestPlanMessagesStayShort(t *testing.T) {
 		"empty_group":              {Tests: []Test{withFiles(1, "a", 1)}, Groups: []Group{complete("a", 1), complete(long, 1)}},
 		"points_differ":            {Tests: []Test{withFiles(1, long, 1)}, Groups: []Group{complete(long, 2)}},
 		"needs_left_out":           {Tests: []Test{withFiles(1, "a", 1)}, Groups: []Group{complete("a", 1, long), complete(long, 0)}},
-		"not_whole":                {Tests: []Test{withFiles(1, long, 0.5)}, Groups: []Group{complete(long, 0)}},
+		"split_group":              {Tests: []Test{withFiles(1, long, 1), withFiles(2, "a", 1)}, Groups: []Group{each(long, 0), complete("a", 0, long)}},
 		"each_test_without_points": {Tests: []Test{withFiles(1, long, 0)}, Groups: []Group{each(long, 5)}},
 		"circular":                 {Tests: testsForGroups(ring), Groups: ring},
 		"zero_points":              {Tests: append(many(9999, 0), withFiles(10000, "", 1))},
@@ -151,15 +154,15 @@ func TestNotesAreLimited(t *testing.T) {
 
 	p := read(1, 1)
 	require.Equal(t, []string{"extra_testset", "compiled_with"}, codesOf(p.Notes))
-	_, notes, err := p.Subtasks()
+	plan, err := p.Plan()
 	require.NoError(t, err)
-	require.Equal(t, []string{"no_policy"}, codesOf(notes), "zero_points is over the limit of both together")
+	require.Equal(t, []string{"no_policy"}, codesOf(plan.Notes), "zero_points is over the limit of both together")
 
 	p = read(5, 1)
 	require.Equal(t, []string{"extra_testset", "extra_testset", "extra_testset"}, codesOf(p.Notes))
-	_, notes, err = p.Subtasks()
+	plan, err = p.Plan()
 	require.NoError(t, err)
-	require.Empty(t, notes)
+	require.Empty(t, plan.Notes)
 }
 
 func TestReadRefusesLongAndDeepPaths(t *testing.T) {
@@ -200,9 +203,9 @@ func TestHonestNeedsFit(t *testing.T) {
 			p.Tests = append(p.Tests, withFiles(len(p.Tests)+1, group.Name, 1))
 		}
 	}
-	subtasks, _, err := p.Subtasks()
+	plan, err := p.Plan()
 	require.NoError(t, err)
-	require.Len(t, subtasks, 500)
+	require.Len(t, plan.Entries, 500)
 }
 
 func TestNeedsAreLimited(t *testing.T) {
@@ -214,12 +217,12 @@ func TestNeedsAreLimited(t *testing.T) {
 		Groups: []Group{each("a", 0), {Name: "b", Policy: "each-test", DependsOn: []string{"a"}}},
 	}
 	maxNeeds = 6
-	subtasks, _, err := p.Subtasks()
+	plan, err := p.Plan()
 	require.NoError(t, err)
-	require.Equal(t, []int{1, 2, 3}, subtasks[4].Needs)
+	require.Equal(t, []int{1, 2, 3}, plan.Entries[4].Needs)
 
 	maxNeeds = 5
-	_, _, err = p.Subtasks()
+	_, err = p.Plan()
 	var refusal *Refusal
 	require.ErrorAs(t, err, &refusal)
 	require.Equal(t, "bad_package", refusal.Code)

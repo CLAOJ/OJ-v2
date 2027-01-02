@@ -524,7 +524,7 @@ func addExamples(tx *gorm.DB, problemID uint, dir string, examples []example, su
 		if at > 0 {
 			row.IsPretest = rows[at-1].IsPretest // the subtask scores them together
 		} else {
-			points := 1
+			points := 1.0
 			row.Points = &points
 		}
 		if err := tx.Create(&row).Error; err != nil {
