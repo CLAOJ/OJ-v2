@@ -353,7 +353,7 @@ func (s *seeder) testData(m mockProblem, id uint) error {
 		inName, outName := fmt.Sprintf("%d.in", i), fmt.Sprintf("%d.out", i)
 		files[inName], files[outName] = []byte(in), []byte(m.solve(in))
 		cases = append(cases, problemdata.Case{In: inName, Out: outName, Points: casePoints})
-		if err := s.create(&models.ProblemTestCase{DatasetID: id, Order: i, Type: "C", InputFile: inName, OutputFile: outName, Points: ptr(casePoints)}); err != nil {
+		if err := s.create(&models.ProblemTestCase{DatasetID: id, Order: i, Type: "C", InputFile: inName, OutputFile: outName, Points: ptr(float64(casePoints))}); err != nil {
 			return err
 		}
 	}

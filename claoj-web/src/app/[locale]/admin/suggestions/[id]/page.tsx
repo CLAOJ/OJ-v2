@@ -16,6 +16,7 @@ import { Label } from '@/components/ui/Label';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Textarea } from '@/components/ui/Textarea';
 import { formatDate } from '@/lib/date';
+import { usePackageWords } from '@/components/admin/problem-steps/packageNotes';
 import { searchVisibleProblems } from '@/lib/publicSearch';
 import { resultHref, reviewApi, suggestionApi, suggestionError, type Decision, type SuggestionDetail, type SuggestionError } from '@/lib/suggestions';
 import { Link } from '@/navigation';
@@ -82,6 +83,7 @@ export default function ReviewPage() {
 function Result({ detail }: { detail: SuggestionDetail }) {
     const t = useTranslations('Suggest');
     const s = detail.suggestion;
+    const words = usePackageWords();
     const notes = detail.notes ?? [];
     const drafts = detail.drafts ?? [];
     const ofOrganization = s.kind === 'organization' || s.kind === 'org_problems';
@@ -98,7 +100,7 @@ function Result({ detail }: { detail: SuggestionDetail }) {
                         {notes.map((n, i) => (
                             <li key={i} className="[overflow-wrap:anywhere]">
                                 {n.problem && s.kind === 'exam' && <span className="font-mono">{n.problem}: </span>}
-                                {t.has(`notes.${n.code}`) ? t(`notes.${n.code}`) : n.code}
+                                {n.message ? words(n.message) ?? n.message.text : t.has(`notes.${n.code}`) ? t(`notes.${n.code}`) : n.code}
                                 {n.detail && !['package_unread', 'tests_unread'].includes(n.code) && <span className="text-muted-foreground"> {n.detail}</span>}
                             </li>
                         ))}

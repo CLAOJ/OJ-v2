@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"maps"
+	"math"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -29,9 +30,40 @@ type polygonUploadInput struct {
 }
 
 type polygonPreviewSubtask struct {
-	Points int   `json:"points"`
-	Tests  int   `json:"tests"`
-	Needs  []int `json:"needs"`
+	Points float64 `json:"points"`
+	Tests  int     `json:"tests"`
+	Needs  []int   `json:"needs"`
+}
+
+// polygonSingleTests sums up the tests that stand on their own. Each is what one of them
+// is worth, or null when they differ.
+type polygonSingleTests struct {
+	Count  int      `json:"count"`
+	Points float64  `json:"points"`
+	Each   *float64 `json:"each"`
+}
+
+// previewEntries splits what gives points into subtasks and the other tests.
+func previewEntries(entries []polygon.Entry) (single polygonSingleTests, subtasks []polygonPreviewSubtask) {
+	subtasks = []polygonPreviewSubtask{}
+	same := true
+	for _, entry := range entries {
+		if !entry.Single {
+			subtasks = append(subtasks, polygonPreviewSubtask{Points: entry.Points, Tests: len(entry.Tests), Needs: entry.Needs})
+			continue
+		}
+		if single.Count == 0 {
+			single.Each = &entry.Points
+		}
+		same = same && *single.Each == entry.Points
+		single.Count++
+		single.Points += entry.Points
+	}
+	single.Points = math.Round(single.Points*1e9) / 1e9
+	if !same {
+		single.Each = nil
+	}
+	return single, subtasks
 }
 
 // polygonOwner holds a "~", which no problem code can, so an import's slices never
@@ -53,27 +85,26 @@ func AdminPolygonPreview(c *gin.Context) {
 		return
 	}
 	err := withPolygonPackage(c, input, func(dir string, pkg *polygon.Package) error {
-		subtasks, notes, err := pkg.Subtasks()
+		plan, err := pkg.Plan()
 		if err != nil {
 			return err
 		}
 		// The code is not chosen yet: the shortest one refuses only a name no code can save.
-		if _, err := packageGrading("x", dir, pkg); err != nil {
+		if _, err := packageGrading("x", pkg); err != nil {
 			return err
 		}
-		pdf, _, err := openStatement(dir, pkg)
+		st, err := openStatement(dir, pkg)
 		if err != nil {
 			return err
 		}
-		if pdf != nil {
-			pdf.Close()
+		if st.pdf != nil {
+			st.pdf.Close()
 		}
-		shown := make([]polygonPreviewSubtask, len(subtasks))
-		for i, sub := range subtasks {
-			shown[i] = polygonPreviewSubtask{Points: sub.Points, Tests: len(sub.Tests), Needs: sub.Needs}
-		}
+		single, subtasks := previewEntries(plan.Entries)
 		checker := "standard"
-		if pkg.Interactor != "" {
+		if pkg.Interactor != "" && pkg.Checker != "" {
+			checker = "interactive_testlib"
+		} else if pkg.Interactor != "" {
 			checker = "interactive"
 		} else if pkg.Checker != "" {
 			checker = "testlib"
@@ -86,16 +117,21 @@ func AdminPolygonPreview(c *gin.Context) {
 				kind = "pdf"
 			}
 		}
+		seconds, kilobytes := float64(pkg.TimeLimitMS)/1000, (pkg.MemoryLimitBytes+1023)/1024
 		c.JSON(http.StatusOK, gin.H{
 			"short_name":   pkg.ShortName,
 			"name":         polygonName(pkg.Names),
-			"time_limit":   float64(pkg.TimeLimitMS) / 1000,
-			"memory_limit": (pkg.MemoryLimitBytes + 1023) / 1024,
-			"tests":        len(pkg.Tests),
-			"subtasks":     shown,
-			"checker":      checker,
-			"statement":    gin.H{"kind": kind, "language": statement.Language},
-			"notes":        append(append([]polygon.Message{}, pkg.Notes...), notes...),
+			"time_limit":   seconds,
+			"memory_limit": kilobytes,
+			"limits_ok": gin.H{"time": problem.CheckTimeLimit(seconds) == nil,
+				"memory": problem.CheckMemoryLimit(kilobytes) == nil},
+			"tests":          len(pkg.Tests),
+			"single_tests":   single,
+			"subtasks":       subtasks,
+			"choose_scoring": plan.Choose,
+			"checker":        checker,
+			"statement":      gin.H{"kind": kind, "language": statement.Language},
+			"notes":          append(append(append([]polygon.Message{}, pkg.Notes...), plan.Notes...), st.notes...),
 		})
 		return nil
 	})
@@ -108,11 +144,14 @@ func AdminPolygonPreview(c *gin.Context) {
 func AdminPolygonImport(c *gin.Context) {
 	var input struct {
 		polygonUploadInput
-		Code           string  `json:"code"`
-		Name           string  `json:"name"`
-		Points         float64 `json:"points"`
-		GroupID        uint    `json:"group_id"`
-		AllowedLangIDs []uint  `json:"allowed_lang_ids"`
+		Code           string   `json:"code"`
+		Name           string   `json:"name"`
+		Points         float64  `json:"points"`
+		GroupID        uint     `json:"group_id"`
+		AllowedLangIDs []uint   `json:"allowed_lang_ids"`
+		Partial        *bool    `json:"partial"`
+		TimeLimit      *float64 `json:"time_limit"`   // seconds
+		MemoryLimit    *uint    `json:"memory_limit"` // KB
 	}
 	if err := c.ShouldBindJSON(&input); err != nil {
 		polygonRefuse(c, http.StatusBadRequest, "bad_options", "the request cannot be read", nil)
@@ -133,6 +172,9 @@ func AdminPolygonImport(c *gin.Context) {
 			GroupID:        input.GroupID,
 			AllowedLangIDs: input.AllowedLangIDs,
 			AuthorID:       author.ID,
+			Partial:        input.Partial,
+			TimeLimit:      input.TimeLimit,
+			MemoryLimit:    input.MemoryLimit,
 		})
 		return err
 	})
@@ -240,7 +282,7 @@ func DraftRefusal(err error) (status int, code, text string, args map[string]str
 	case errors.Is(err, errNoLanguage):
 		return http.StatusBadRequest, "no_language", err.Error(), nil
 	case errors.Is(err, problem.ErrInvalidLimits):
-		return http.StatusBadRequest, "bad_limits", "the package's limits must be 0.001 to 60 seconds and at least 1 MB, and the points not negative", nil
+		return http.StatusBadRequest, "bad_limits", "the limits must be 0.001 to 60 seconds and at least 1 MB, and the points not negative", nil
 	case errors.Is(err, errBadOptions), errors.Is(err, problem.ErrInvalidGroup), errors.Is(err, relations.ErrUnknownID):
 		return http.StatusBadRequest, "bad_options", errBadOptions.Error(), nil
 	}

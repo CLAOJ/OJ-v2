@@ -31,7 +31,8 @@ type ProblemTestCase struct {
 	InputFile     string `gorm:"column:input_file;size:100;not null;default:''"`
 	OutputFile    string `gorm:"column:output_file;size:100;not null;default:''"`
 	GeneratorArgs string `gorm:"column:generator_args;type:longtext;not null;default:''"`
-	Points        *int   `gorm:"column:points"`
+	// A whole number in v1's schema, widened by WidenTestPoints.
+	Points       *float64 `gorm:"column:points;type:double"`
 	IsPretest     bool   `gorm:"column:is_pretest;not null;default:0"`
 	OutputPrefix  *int   `gorm:"column:output_prefix"`
 	OutputLimit   *int   `gorm:"column:output_limit"`

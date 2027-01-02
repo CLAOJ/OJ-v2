@@ -493,6 +493,12 @@ func makeDraft(ctx context.Context, s models.Suggestion, p suggestion.Problem, i
 				return created, nil, err
 			} else {
 				defer cleanup()
+				for _, m := range draft.Notes {
+					// A paper for all problems may still give the statement: no_statement says it below.
+					if m.Code != "statement_none" {
+						notes = append(notes, suggestion.Note{Code: "package_note", Problem: in.Code, Message: &m})
+					}
+				}
 				// Limits that the site does not take must not block the whole suggestion.
 				limits = problem.CheckTimeLimit(draft.TimeLimit) == nil && problem.CheckMemoryLimit(int64(draft.MemoryLimit)) == nil
 				if !limits {

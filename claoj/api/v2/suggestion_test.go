@@ -410,7 +410,10 @@ func TestExamSuggestion_PackageLimits(t *testing.T) {
 	for _, n := range out["notes"].([]any) {
 		codes = append(codes, n.(obj)["code"].(string))
 	}
-	require.Equal(t, []string{"default_limits"}, codes)
+	require.Equal(t, []string{"package_note", "default_limits"}, codes)
+	first := out["notes"].([]any)[0].(obj)
+	require.Equal(t, "slow", first["problem"])
+	require.Equal(t, "solution_left_out", first["message"].(obj)["code"])
 	var p models.Problem
 	require.NoError(t, db.DB.Where("code = ?", "slow").First(&p).Error)
 	require.Equal(t, draftTimeLimit, p.TimeLimit)

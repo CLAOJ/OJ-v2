@@ -604,7 +604,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                             <Fact icon={<Monitor size={15} />} label={t('ioMethod')} stacked>
                                 {problem.file_io ? (
                                     <span className="font-mono text-[13px]">
-                                        {t('fileIoInput')}: {problem.file_io.input}<br />{t('fileIoOutput')}: {problem.file_io.output}
+                                        {t('fileIoInput')}: {problem.file_io.input || t('standardConsole')}<br />{t('fileIoOutput')}: {problem.file_io.output || t('standardConsole')}
                                     </span>
                                 ) : t('standardConsole')}
                             </Fact>
@@ -842,8 +842,8 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                                     // stdin on a file I/O problem fails every test.
                                     <Badge variant="outline" className="gap-1 font-mono font-medium text-foreground lg:px-3 lg:py-1" title={t('ioMethod')}>
                                         <Monitor size={12} />
-                                        <span className="max-lg:hidden">{t('fileIoInput')}:</span> {problem.file_io.input}
-                                        <span className="max-lg:hidden">· {t('fileIoOutput')}:</span> {problem.file_io.output}
+                                        <span className="max-lg:hidden">{t('fileIoInput')}:</span> {problem.file_io.input || t('standardConsole')}
+                                        <span className="max-lg:hidden">· {t('fileIoOutput')}:</span> {problem.file_io.output || t('standardConsole')}
                                     </Badge>
                                 )}
                                 {problem.is_organization_private && (

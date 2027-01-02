@@ -310,5 +310,15 @@ func fileIO(graderArgs string) (io map[string]any, set bool) {
 	if *ga.IOMethod != "file" {
 		return nil, true
 	}
-	return map[string]any{"input": ga.Input, "output": ga.Output}, true
+	// A way without a name stays standard input or output.
+	for key, name := range map[string]string{"input": ga.Input, "output": ga.Output} {
+		if name == "" {
+			continue
+		}
+		if io == nil {
+			io = map[string]any{}
+		}
+		io[key] = name
+	}
+	return io, true
 }

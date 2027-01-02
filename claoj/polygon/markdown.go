@@ -22,10 +22,10 @@ const (
 
 // Markdown turns a Polygon LaTeX statement into the Markdown the site shows. It
 // covers what Polygon statements use; a command it does not know stays in the text
-// for the setter to see. read gives a file that lies next to the statement.
-// shortcut: pictures become a note with the file name, upload them when setters need it.
-func Markdown(source string, read func(name string) (string, bool)) string {
-	r := &texReader{s: unixLines(source), read: read, missing: map[string]int{}}
+// for the setter to see. read gives a file that lies next to the statement, and
+// picture the address a picture has on the site, or "" to keep its name in the text.
+func Markdown(source string, read func(name string) (string, bool), picture func(name string) string) string {
+	r := &texReader{s: unixLines(source), read: read, picture: picture, missing: map[string]int{}}
 	out, _ := r.block("", texText)
 	return strings.Trim(out, " \n")
 }
@@ -42,6 +42,7 @@ type texReader struct {
 	sawMath bool // a formula stood in the code span
 	missing map[string]int
 	read    func(string) (string, bool)
+	picture func(string) string
 	files   int
 	bytes   int
 }
@@ -545,7 +546,12 @@ func (r *texReader) command(o *mdText, end string, mode texMode) string {
 		}
 	case "includegraphics":
 		r.option()
-		o.para(fileNote("Picture", r.rawArg()))
+		name := strings.TrimSpace(r.rawArg())
+		if url := r.picture(name); url != "" {
+			o.para("![](" + url + ")")
+		} else {
+			o.para(fileNote("Picture", name))
+		}
 	case "exmp":
 		o.para(example("", codeBlock(r.rawArg()), codeBlock(r.rawArg())))
 	case "exmpfile":

@@ -20,6 +20,7 @@ import (
 
 	"github.com/CLAOJ/claoj/config"
 	"github.com/CLAOJ/claoj/db"
+	"github.com/CLAOJ/claoj/media"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/polygon"
 	problemservice "github.com/CLAOJ/claoj/service/problem"
@@ -243,10 +244,10 @@ func TestImportPolygon(t *testing.T) {
 	}
 	require.Equal(t, []string{"S", "C", "E", "S", "C", "E"}, types)
 	require.NotNil(t, rows[0].Points)
-	require.Equal(t, 30, *rows[0].Points)
+	require.Equal(t, 30.0, *rows[0].Points)
 	require.Equal(t, "1", rows[3].BatchDependencies)
 	require.NotNil(t, rows[3].Points)
-	require.Equal(t, 70, *rows[3].Points)
+	require.Equal(t, 70.0, *rows[3].Points)
 	require.Nil(t, rows[1].Points, "a case inside a batch has no points of its own")
 	for i, row := range rows {
 		require.Equal(t, i+1, row.Order)
@@ -323,13 +324,16 @@ func TestImportPolygonOtherKinds(t *testing.T) {
 		require.NoFileExists(t, filepath.Join("data", "problems", "latex", "statement.pdf"))
 	})
 
-	t.Run("one subtask", func(t *testing.T) {
+	t.Run("one test", func(t *testing.T) {
 		_, groupID, authorID := setupPolygonTest(t)
 		dir, pkg := unpackPackage(t, packageFiles(`<test points="100"/>`, "", "", nil))
 		require.NoError(t, tryImport(context.Background(), dir, pkg, options("solo", groupID, authorID, []uint{1})))
 
 		require.False(t, loadProblem(t, "solo").Partial)
-		require.Len(t, rowTypes(t, "solo"), 3)
+		rows := rowTypes(t, "solo")
+		require.Len(t, rows, 1)
+		require.Equal(t, "C", rows[0].Type)
+		require.Equal(t, 100.0, *rows[0].Points)
 	})
 }
 
@@ -418,16 +422,11 @@ func TestImportPolygonLeavesNothing(t *testing.T) {
 			requireBadPackage(t, tryImport(context.Background(), dir, pkg, opt))
 			require.NoDirExists(t, "data", "refused before anything is made")
 		},
-		"a checker that is too big": func(t *testing.T, root, dir string, pkg *polygon.Package, opt importOptions) {
-			shrinkWholeFile(t, int64(len(checkerSource))-1)
-			requireBadPackage(t, tryImport(context.Background(), dir, pkg, opt))
-			require.NoDirExists(t, "data", "refused before anything is made")
-		},
-		"an interactor that is too big": func(t *testing.T, root, dir string, pkg *polygon.Package, opt importOptions) {
-			shrinkWholeFile(t, int64(len(interactSource))-1)
-			pkg.Interactor = "files/int.cpp"
-			requireBadPackage(t, tryImport(context.Background(), dir, pkg, opt))
-			require.NoDirExists(t, "data", "refused before anything is made")
+		"a header that is gone": func(t *testing.T, root, dir string, pkg *polygon.Package, opt importOptions) {
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "files", "check.cpp"), []byte("#include \"gone.h\"\n"), 0o644))
+			var refusal *polygon.Refusal
+			require.ErrorAs(t, tryImport(context.Background(), dir, pkg, opt), &refusal)
+			require.Equal(t, "missing_header", refusal.Code)
 		},
 		"a checker with a long name": func(t *testing.T, root, dir string, pkg *polygon.Package, opt importOptions) {
 			pkg.Checker = "files/" + strings.Repeat("c", 90) + ".cpp" // with "domino/" 101
@@ -465,7 +464,7 @@ func TestImportPolygonStopped(t *testing.T) {
 		}}
 		err := tryImport(cancelled, dir, pkg, opt)
 		if err == nil {
-			require.Equal(t, 10, n, "every step can be cancelled")
+			require.Equal(t, 11, n, "every step can be cancelled")
 			require.NotEmpty(t, loadProblem(t, opt.Code).PdfURL)
 			return
 		}
@@ -659,6 +658,141 @@ func TestImportPolygonOptions(t *testing.T) {
 	require.Equal(t, strings.TrimSpace(opt.Name), loadProblem(t, "x").Name)
 }
 
+// The file of a picture, as Polygon packs it.
+const tinyPNG = "\x89PNG\r\n\x1a\n picture"
+
+func TestImportPolygonSingleTests(t *testing.T) {
+	_, groupID, authorID := setupPolygonTest(t)
+	dir, pkg := unpackPackage(t, packageFiles(
+		`<test group="a" points="2.5"/><test points="0.25"/><test group="b" points="7"/>`,
+		`<group name="a" points-policy="complete-group"/><group name="b" points-policy="complete-group"><dependencies><dependency group="a"/></dependencies></group>`,
+		"", nil))
+	require.NoError(t, tryImport(context.Background(), dir, pkg, options("x", groupID, authorID, []uint{1})))
+
+	var types []string
+	for _, row := range rowTypes(t, "x") {
+		types = append(types, row.Type)
+	}
+	require.ElementsMatch(t, []string{"S", "C", "E", "C", "S", "C", "E"}, types)
+	cases := readInit(t, "x")["test_cases"].([]any)
+	require.Len(t, cases, 3)
+	single := 0
+	for _, c := range cases {
+		c := c.(map[string]any)
+		if _, batch := c["batched"]; batch {
+			continue
+		}
+		single++
+		require.Equal(t, 0.25, c["points"])
+		require.NotContains(t, c, "dependencies")
+	}
+	require.Equal(t, 1, single)
+	require.True(t, loadProblem(t, "x").Partial)
+}
+
+// A package with neither points nor groups: every test is worth 1, and the setter chooses
+// the scoring.
+func TestImportPolygonChoices(t *testing.T) {
+	_, groupID, authorID := setupPolygonTest(t)
+	files := packageFiles(`<test method="manual"/><test method="manual"/>`, "", "", nil)
+	files["problem.xml"] = strings.Replace(files["problem.xml"], "<time-limit>1500<", "<time-limit>61000<", 1)
+	dir, pkg := unpackPackage(t, files)
+	no, seconds, kilobytes := false, 2.5, uint(65536)
+	for code, choose := range map[string]*bool{"default": nil, "whole": &no} {
+		opt := options(code, groupID, authorID, []uint{1})
+		opt.Partial, opt.TimeLimit, opt.MemoryLimit = choose, &seconds, &kilobytes
+		require.NoError(t, tryImport(context.Background(), dir, pkg, opt))
+		made := loadProblem(t, code)
+		require.Equal(t, choose == nil, made.Partial)
+		require.Equal(t, seconds, made.TimeLimit)
+		require.EqualValues(t, kilobytes, made.MemoryLimit)
+		require.Len(t, rowTypes(t, code), 2)
+	}
+
+	// With points the package says how it is scored.
+	dir, pkg = unpackPackage(t, packageFiles(`<test points="1"/><test points="2"/>`, "", "", nil))
+	opt := options("points", groupID, authorID, []uint{1})
+	opt.Partial = &no
+	require.NoError(t, tryImport(context.Background(), dir, pkg, opt))
+	require.True(t, loadProblem(t, "points").Partial)
+}
+
+func TestImportPolygonInteractorAndChecker(t *testing.T) {
+	root, groupID, authorID := setupPolygonTest(t)
+	dir, pkg := unpackPackage(t, packageFiles(twoTests, twoGroups, testlibChecker+interactorCpp, map[string]string{
+		"files/check.cpp": "typedef int number;\n#include \"own.h\"\nint main() {}\n", "files/own.h": "number x;"}))
+	require.NoError(t, tryImport(context.Background(), dir, pkg, options("both", groupID, authorID, []uint{1})))
+	init := readInit(t, "both")
+	require.Equal(t, map[string]any{"type": "testlib", "lang": "CPP17", "files": "int.cpp"}, init["interactive"])
+	require.Equal(t, "check.cpp", init["checker"].(map[string]any)["args"].(map[string]any)["files"])
+	source, err := os.ReadFile(filepath.Join(root, "both", "check.cpp"))
+	require.NoError(t, err)
+	require.Equal(t, "typedef int number;\n#line 1 \"own.h\"\nnumber x;\n\n#line 2 \"check.cpp\"\n\nint main() {}\n", string(source))
+	require.NoFileExists(t, filepath.Join(root, "both", "own.h"))
+}
+
+func TestImportPolygonFileNames(t *testing.T) {
+	_, groupID, authorID := setupPolygonTest(t)
+	files := packageFiles(twoTests, twoGroups, "", nil)
+	files["problem.xml"] = strings.Replace(files["problem.xml"], "<judging>", `<judging input-file="a.inp" output-file="">`, 1)
+	dir, pkg := unpackPackage(t, files)
+	require.NoError(t, tryImport(context.Background(), dir, pkg, options("x", groupID, authorID, []uint{1})))
+	require.Equal(t, map[string]any{"input": "a.inp"}, readInit(t, "x")["file_io"])
+	require.JSONEq(t, `{"io_method":"file","io_input_file":"a.inp","io_output_file":""}`, loadProblemData(t, "x").GraderArgs)
+}
+
+func TestImportPolygonPictures(t *testing.T) {
+	_, groupID, authorID := setupPolygonTest(t)
+	require.NoError(t, db.DB.AutoMigrate(&models.UserImage{}))
+	old := media.Dir
+	media.Dir = filepath.Join(t.TempDir(), "media")
+	t.Cleanup(func() { media.Dir = old })
+	files := packageFiles(twoTests, twoGroups, "", nil)
+	delete(files, "statements/english/problem.pdf")
+	files["statements/english/problem.tex"] = `\begin{problem}{D}{}{}{}{}\includegraphics{a.png}\includegraphics{a}\includegraphics{b.eps}` +
+		`\includegraphics{../../secret.png}\includegraphics{c.png}\includegraphics{big.png}\end{problem}`
+	files["statements/english/a.png"] = tinyPNG
+	files["statements/english/b.eps"] = "%!PS"
+	files["statements/english/c.png"] = "not a picture"
+	files["statements/english/big.png"] = tinyPNG + strings.Repeat("0", media.MaxBytes)
+	files["secret.png"] = tinyPNG
+	dir, pkg := unpackPackage(t, files)
+	stored := func() []string {
+		found, err := filepath.Glob(filepath.Join(media.Dir, "*"))
+		require.NoError(t, err)
+		return found
+	}
+	rows := func() (n int64) {
+		require.NoError(t, db.DB.Model(&models.UserImage{}).Count(&n).Error)
+		return n
+	}
+
+	// The problem cannot be made after the picture is stored: it goes again.
+	opt := options("x", groupID+100, authorID, []uint{1})
+	require.Error(t, tryImport(context.Background(), dir, pkg, opt))
+	require.Empty(t, stored())
+	require.Zero(t, rows())
+
+	opt.GroupID = groupID
+	notes, err := importPolygon(context.Background(), dir, pkg, opt)
+	require.NoError(t, err)
+	require.Len(t, stored(), 1)
+	require.EqualValues(t, 1, rows())
+	var image models.UserImage
+	require.NoError(t, db.DB.First(&image).Error)
+	require.Equal(t, authorID, image.ProfileID)
+	require.Equal(t, "a.png", image.Name)
+	text := loadProblem(t, "x").Description
+	require.Equal(t, 2, strings.Count(text, "![]("+image.URL+")"), text)
+	require.Contains(t, text, "b.eps")
+	codes := map[string]string{}
+	for _, n := range notes {
+		codes[n.Code] = n.Args["files"]
+	}
+	require.Contains(t, codes, "statement_latex")
+	require.Equal(t, `b.eps, "../../secret.png", c.png, big.png`, codes["pictures_left_out"])
+}
+
 func TestCopyTestFile(t *testing.T) {
 	source, target := filepath.Join(t.TempDir(), "in"), filepath.Join(t.TempDir(), "out")
 	long := strings.Repeat("x", 4095) // CR ends the first read, LF starts the next
@@ -816,6 +950,8 @@ func TestPolygonEndpoints(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	require.JSONEq(t, `{
 		"short_name": "domino", "name": "Domino tiling", "time_limit": 1.5, "memory_limit": 262144, "tests": 3,
+		"limits_ok": {"time": true, "memory": true}, "choose_scoring": false,
+		"single_tests": {"count": 0, "points": 0, "each": null},
 		"subtasks": [{"points": 30, "tests": 1, "needs": []}, {"points": 70, "tests": 1, "needs": [1]}],
 		"checker": "testlib", "statement": {"kind": "pdf", "language": "english"},
 		"notes": [
@@ -936,10 +1072,12 @@ func polygonPreview(r http.Handler) *httptest.ResponseRecorder {
 func TestPolygonPreviewNoteWithoutArgs(t *testing.T) {
 	setupPolygonTest(t)
 	r := polygonRouter()
-	uploadPackage(t, r, packageFiles(twoTests, twoGroups, testlibChecker+interactorCpp, nil))
+	uploadPackage(t, r, packageFiles(twoTests, twoGroups, testlibChecker+interactorCpp, map[string]string{"problem.xml": strings.Replace(
+		problemXML(twoTests, twoGroups, testlibChecker+interactorCpp), "<judging>", `<judging input-file="a.inp">`, 1)}))
 	w := polygonPreview(r)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	require.Contains(t, w.Body.String(), `"code":"interactor_and_checker","args":{}`)
+	require.Contains(t, w.Body.String(), `"code":"io_with_interactor","args":{}`)
+	require.Contains(t, w.Body.String(), `"checker":"interactive_testlib"`)
 }
 
 // TestPolygonPreviewRefusesLikeCreate: what create refuses about the package is
@@ -956,7 +1094,7 @@ func TestPolygonPreviewRefusesLikeCreate(t *testing.T) {
 			f["files/"+long] = checkerSource
 			f["problem.xml"] = strings.Replace(f["problem.xml"], "check.cpp", long, 1)
 		}, 1 << 20, "too long"},
-		"a checker that is too big": {func(map[string]string) {}, int64(len(checkerSource)) - 1, "larger than"},
+		"a statement that is too big": {func(f map[string]string) { delete(f, "statements/english/problem.pdf") }, 5, "larger than"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			setupPolygonTest(t)

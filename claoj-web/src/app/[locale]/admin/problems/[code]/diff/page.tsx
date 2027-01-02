@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Link } from '@/navigation';
 import { adminHref } from '@/lib/adminLinks';
-import { cn, getStatusVariant, formatPts } from '@/lib/utils';
+import { cn, getStatusVariant, formatPts, formatTestPts } from '@/lib/utils';
 import { statusKey } from '@/lib/submissionStatus';
 
 /**
@@ -196,7 +196,7 @@ export default function ProblemDiffMatrixPage() {
                                                             </Badge>
                                                             {cell.points !== null && cell.total !== null && (
                                                                 <span className="text-xs font-mono text-muted-foreground">
-                                                                    {formatPts(cell.points)}/{formatPts(cell.total)}
+                                                                    {formatTestPts(cell.points)}/{formatTestPts(cell.total)}
                                                                 </span>
                                                             )}
                                                         </div>

@@ -259,8 +259,14 @@ export interface PolygonPreview {
     time_limit: number; // seconds
     memory_limit: number; // KB
     tests: number;
+    /** Whether the site takes the limits above. */
+    limits_ok: { time: boolean; memory: boolean };
+    /** Tests outside subtasks; `each` is what every one is worth, null when they differ. */
+    single_tests: { count: number; points: number; each: number | null };
     subtasks: { points: number; tests: number; needs: number[] }[];
-    checker: 'standard' | 'testlib' | 'interactive';
+    /** The package does not say how the problem is scored. */
+    choose_scoring: boolean;
+    checker: 'standard' | 'testlib' | 'interactive' | 'interactive_testlib';
     statement: { kind: 'pdf' | 'latex' | 'none'; language: string };
     notes: PolygonMessage[];
 }
@@ -271,6 +277,9 @@ export interface PolygonImportOptions {
     points: number;
     group_id?: number;
     allowed_lang_ids: number[];
+    partial?: boolean;
+    time_limit?: number; // seconds
+    memory_limit?: number; // KB
 }
 
 const POLYGON_URL = '/admin/problems/import-polygon';

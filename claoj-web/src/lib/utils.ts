@@ -163,7 +163,10 @@ export function contestFormatLabel(format: string | null | undefined, defaultLab
 }
 
 /** Score/points for display: at most 2 decimals, no trailing zeros (0.15000000000000002 -> 0.15, 100 -> 100). */
-export function formatPts(points: number | string | null | undefined): number {
+export function formatPts(points: number | string | null | undefined, decimals = 2): number {
     const n = Number(points);
-    return Number.isFinite(n) ? +n.toFixed(2) : 0;
+    return Number.isFinite(n) ? +n.toFixed(decimals) : 0;
 }
+
+/** What tests and subtasks are worth, which may be thousandths. */
+export const formatTestPts = (points: number | string | null | undefined) => formatPts(points, 3);

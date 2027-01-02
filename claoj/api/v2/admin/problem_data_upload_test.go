@@ -216,7 +216,7 @@ func TestAdminProblemDataUpload_SyncsJudgeData(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "init.yml"), []byte("archive: old.zip\nchecker: checker_x.py\ntest_cases:\n- {in: t/1.inp, out: t/1.out, points: 5}\n"), 0o644))
 	var p models.Problem
 	require.NoError(t, db.DB.Where("code = ?", "P1").First(&p).Error)
-	five := 5
+	five := 2.5
 	require.NoError(t, db.DB.Create(&models.ProblemTestCase{DatasetID: p.ID, Order: 1, Type: "C", Points: &five, InputFile: "t/1.inp", OutputFile: "t/1.out"}).Error)
 
 	w := postForm(t, r, map[string]string{"type": "single", "input": "new in", "output": "new out"}, nil)
@@ -228,7 +228,7 @@ func TestAdminProblemDataUpload_SyncsJudgeData(t *testing.T) {
 		Checker   string `yaml:"checker"`
 		TestCases []struct {
 			In, Out string
-			Points  int
+			Points  float64
 		} `yaml:"test_cases"`
 	}
 	raw, err := os.ReadFile(filepath.Join(dir, "init.yml"))
@@ -237,8 +237,8 @@ func TestAdminProblemDataUpload_SyncsJudgeData(t *testing.T) {
 	require.Equal(t, "P1_v2.zip", init.Archive)
 	require.Equal(t, "checker_x.py", init.Checker, "non-case keys are kept")
 	require.Len(t, init.TestCases, 2)
-	require.Equal(t, 5, init.TestCases[0].Points)
-	require.Equal(t, 1, init.TestCases[1].Points)
+	require.Equal(t, 2.5, init.TestCases[0].Points)
+	require.Equal(t, 1.0, init.TestCases[1].Points)
 
 	zr, err := zip.OpenReader(filepath.Join(dir, "P1_v2.zip"))
 	require.NoError(t, err)
@@ -281,7 +281,7 @@ func TestAdminProblemDataUpload_SubtaskBatches(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "init.yml"), []byte("archive: old.zip\n"), 0o644))
 	var p models.Problem
 	require.NoError(t, db.DB.Where("code = ?", "P1").First(&p).Error)
-	three := 3
+	three := 3.0
 	for i, tc := range []models.ProblemTestCase{
 		{Type: "S", Points: &three},
 		{Type: "C", InputFile: "1.in", OutputFile: "1.out"},
@@ -291,14 +291,14 @@ func TestAdminProblemDataUpload_SubtaskBatches(t *testing.T) {
 		require.NoError(t, db.DB.Create(&tc).Error)
 	}
 
-	w := postForm(t, r, map[string]string{"type": "batch", "subtask_points": "7"},
+	w := postForm(t, r, map[string]string{"type": "batch", "subtask_points": "7.25"},
 		map[string][]byte{"a.in": []byte("x"), "a.out": []byte("X"), "b.in": []byte("y"), "b.out": []byte("Y")})
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	require.Contains(t, w.Body.String(), `"judge_synced":true`)
 
 	var init struct {
 		TestCases []struct {
-			Points  int
+			Points  float64
 			Batched []struct{ In, Out string }
 		} `yaml:"test_cases"`
 	}
@@ -306,9 +306,9 @@ func TestAdminProblemDataUpload_SubtaskBatches(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, yaml.Unmarshal(raw, &init), string(raw))
 	require.Len(t, init.TestCases, 2, string(raw))
-	require.Equal(t, 3, init.TestCases[0].Points)
+	require.Equal(t, 3.0, init.TestCases[0].Points)
 	require.Equal(t, "1.in", init.TestCases[0].Batched[0].In)
-	require.Equal(t, 7, init.TestCases[1].Points)
+	require.Equal(t, 7.25, init.TestCases[1].Points)
 	require.Len(t, init.TestCases[1].Batched, 2)
 	require.NotEqual(t, "1.in", init.TestCases[1].Batched[0].In, "must not shadow the v1 archive's 1.in")
 
@@ -327,8 +327,27 @@ func TestAdminProblemDataUpload_SubtaskBatches(t *testing.T) {
 	require.ElementsMatch(t, []string{"x", "y"}, []string{got[init.TestCases[1].Batched[0].In], got[init.TestCases[1].Batched[1].In]})
 }
 
+func TestAdminProblemDataUpload_RefusesBadPoints(t *testing.T) {
+	r := setupUploadTest(t)
+	for _, points := range []string{"0", "-1", "1000001", "NaN", "Inf", "x"} {
+		w := postForm(t, r, map[string]string{"type": "batch", "subtask_points": points},
+			map[string][]byte{"a.in": []byte("x"), "a.out": []byte("X")})
+		require.Equal(t, http.StatusBadRequest, w.Code, points)
+	}
+	for _, points := range []string{"-0.5", "1000000.5"} {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/problem/P1/data", strings.NewReader(
+			`{"test_cases":[{"order":1,"type":"C","points":`+points+`}]}`)))
+		require.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
+		require.Contains(t, w.Body.String(), "points must be")
+	}
+	var n int64
+	require.NoError(t, db.DB.Model(&models.ProblemTestCase{}).Count(&n).Error)
+	require.Zero(t, n)
+}
+
 func TestJudgeCases_BatchRules(t *testing.T) {
-	two := 2
+	two := 2.0
 	rows := func(types ...string) []models.ProblemTestCase {
 		var out []models.ProblemTestCase
 		for _, ty := range types {

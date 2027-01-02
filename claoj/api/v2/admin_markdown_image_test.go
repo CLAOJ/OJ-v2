@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/CLAOJ/claoj/media"
 	"github.com/stretchr/testify/require"
 )
 
@@ -20,9 +21,9 @@ const tinyPNGBase64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42
 
 func useTempMediaDir(t *testing.T) {
 	t.Helper()
-	old := markdownMediaDir
-	markdownMediaDir = t.TempDir()
-	t.Cleanup(func() { markdownMediaDir = old })
+	old := media.Dir
+	media.Dir = t.TempDir()
+	t.Cleanup(func() { media.Dir = old })
 }
 
 func multipartUpload(t *testing.T, field, filename string, content []byte) (*bytes.Buffer, string) {
@@ -62,7 +63,7 @@ func TestAdminMarkdownImageUpload_SavesAndServes(t *testing.T) {
 	require.Regexp(t, `^/api/media/[0-9a-f]{16}\.png$`, body.URL)
 
 	name := strings.TrimPrefix(body.URL, "/api/media/")
-	onDisk, err := os.ReadFile(filepath.Join(markdownMediaDir, name))
+	onDisk, err := os.ReadFile(filepath.Join(media.Dir, name))
 	require.NoError(t, err)
 	require.Equal(t, png, onDisk, "extension and contents come from the uploaded bytes")
 
@@ -84,7 +85,7 @@ func TestAdminMarkdownImageUpload_RejectsBadInput(t *testing.T) {
 	})
 
 	t.Run("oversize", func(t *testing.T) {
-		oversize := make([]byte, maxMarkdownImageBytes+1)
+		oversize := make([]byte, media.MaxBytes+1)
 		copy(oversize, []byte("\x89PNG\r\n\x1a\n"))
 		w := uploadImage(t, "big.png", oversize)
 		require.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
@@ -106,7 +107,7 @@ func TestAdminMarkdownImageUpload_RejectsBadInput(t *testing.T) {
 		require.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
 	})
 
-	entries, err := os.ReadDir(markdownMediaDir)
+	entries, err := os.ReadDir(media.Dir)
 	require.NoError(t, err)
 	require.Empty(t, entries, "rejected uploads must not leave files behind")
 }

@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/polygon"
 )
 
 const (
@@ -383,6 +384,8 @@ type Note struct {
 	Code    string `json:"code"`
 	Problem string `json:"problem,omitempty"` // code of the draft it is about
 	Detail  string `json:"detail,omitempty"`
+	// Message is what importing a package says, with code "package_note".
+	Message *polygon.Message `json:"message,omitempty"`
 }
 
 // JSON encodes a value of this package, which never fails.

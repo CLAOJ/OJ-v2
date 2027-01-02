@@ -63,6 +63,9 @@ const preview = {
     memory_limit: 262144,
     tests: 42,
     subtasks: [{ points: 30, tests: 12, needs: [] }, { points: 70, tests: 28, needs: [1] }],
+    limits_ok: { time: true, memory: true },
+    single_tests: { count: 0, points: 0, each: null },
+    choose_scoring: false,
     checker: 'testlib',
     statement: { kind: 'pdf', language: 'english' },
     notes: [{ code: 'zero_points', args: { tests: '1, 2' }, text: 'server text' }],
@@ -141,22 +144,52 @@ describe('the import page', () => {
         expect(screen.getByLabelText(texts.points)).toHaveValue(2);
     });
 
-    it.each([['latex', 'statementLatex'], ['none', 'statementNone']] as const)('warns about a %s statement', async (kind, key) => {
-        answers.preview = async () => ({ data: { ...preview, notes: [], statement: { kind, language: '' } } });
-        await openPreview();
-        expect(screen.getByRole('alert')).toHaveTextContent(texts[key]);
-    });
-
     it('words a note whose args are null', async () => {
-        answers.preview = async () => ({ data: { ...preview, notes: [{ code: 'interactor_and_checker', args: null, text: 'x' }] } });
+        answers.preview = async () => ({ data: { ...preview, notes: [{ code: 'statement_latex', args: null, text: 'x' }] } });
         await openPreview();
-        expect(screen.getByRole('alert')).toHaveTextContent(texts.notes.interactor_and_checker);
+        expect(screen.getByRole('alert')).toHaveTextContent(texts.notes.statement_latex);
     });
 
-    it('shows a dash for the standard stream of a problem with one file', async () => {
-        answers.preview = async () => ({ data: { ...preview, notes: [{ code: 'file_io', args: { input: 'a.in', output: '' }, text: 'x' }] } });
+    it('sums up the tests outside subtasks, without a table when there are no subtasks', async () => {
+        answers.preview = async () => ({ data: { ...preview, subtasks: [], single_tests: { count: 50, points: 100, each: 2 } } });
         await openPreview();
-        expect(screen.getByRole('alert')).toHaveTextContent('(input: a.in, output: -)');
+        expect(screen.getByText('50 tests outside subtasks:').closest('p')).toHaveTextContent('2 points each, 100 in all.');
+        expect(screen.queryByRole('table')).not.toBeInTheDocument();
+        expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+
+        answers.preview = async () => ({ data: { ...preview, single_tests: { count: 1, points: 36.080999999999996, each: null } } });
+        choose('other.zip');
+        await waitFor(() => expect(screen.getByText('1 test outside subtasks:').closest('p')).toHaveTextContent('36.081 points in all.'));
+        expect(screen.getByRole('table')).toBeInTheDocument();
+    });
+
+    it('lets the setter choose the scoring of a package without points or groups', async () => {
+        answers.preview = async () => ({ data: { ...preview, subtasks: [], single_tests: { count: 2, points: 2, each: 1 }, choose_scoring: true } });
+        await openPreview();
+        await fill();
+        expect(screen.getByLabelText(texts.scoringPartial)).toBeChecked();
+        fireEvent.click(screen.getByLabelText(texts.scoringWhole));
+        fireEvent.click(createButton());
+        await waitFor(() => expect(mockPush).toHaveBeenCalled());
+        expect(calls('')[0][1]).toMatchObject({ partial: false });
+    });
+
+    it('asks for other limits when the site does not take those of the package', async () => {
+        answers.preview = async () => ({ data: { ...preview, time_limit: 90, memory_limit: 512, limits_ok: { time: false, memory: false } } });
+        await openPreview();
+        await fill();
+        expect(screen.getAllByText(texts.limitRefused)).toHaveLength(2);
+        const time = screen.getByLabelText(en.Admin.problemForm.timeLimitLabel);
+        const memory = screen.getByLabelText(en.Admin.problemForm.memoryLimitLabel);
+        expect(time).toHaveAccessibleDescription(en.Admin.problemForm.timeLimitInvalid);
+        expect(createButton()).toBeDisabled();
+        fireEvent.change(time, { target: { value: '60' } });
+        expect(createButton()).toBeDisabled();
+        fireEvent.change(memory, { target: { value: '64' } });
+        expect(createButton()).toBeEnabled();
+        fireEvent.click(createButton());
+        await waitFor(() => expect(mockPush).toHaveBeenCalled());
+        expect(calls('')[0][1]).toMatchObject({ time_limit: 60, memory_limit: 65536 });
     });
 
     it('shows progress, takes no other file while it works, and drops the old preview', async () => {
@@ -194,7 +227,7 @@ describe('the import page', () => {
         await waitFor(() => expect(createButton()).toBeDisabled());
         expect(fileField()).toBeDisabled();
         expect(calls('')).toEqual([[BASE, {
-            ...UPLOAD, code: 'domino', name: 'Domino tiling', points: 1.5, group_id: 3, allowed_lang_ids: [7],
+            ...UPLOAD, code: 'domino', name: 'Domino tiling', points: 1.5, group_id: 3, allowed_lang_ids: [7], time_limit: 1.5,
         }]]);
         await act(async () => finish({ data: { success: true, problem: { code: 'domino' } } }));
         await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/admin/problems/domino/edit'));
@@ -399,8 +432,18 @@ describe('every message the API can send', () => {
         missing_file: [{ what: 'checker', file: 'FILE' }, { what: 'interactor', file: 'FILE' }],
         interactor_not_cpp: [{ file: 'FILE' }],
         checker_by_hand: [{ file: 'FILE' }],
-        interactor_and_checker: [{}],
-        file_io: [{ input: 'a.in', output: 'a.out' }, { input: 'a.in', output: '' }, { input: '', output: 'a.out' }],
+        checker_not_run: [{ file: 'FILE' }],
+        missing_header: [{ program: 'files/check.cpp', file: 'FILE' }],
+        header_maybe_missing: [{ program: 'files/check.cpp', file: 'FILE' }],
+        bad_io_name: [{ file: 'FILE' }],
+        io_with_interactor: [{}],
+        testsets_unnamed: [{ names: 'pretests, main' }],
+        points_shared: [{ points: '33' }],
+        split_group: [{ group: 'G1' }],
+        checker_points: [{}],
+        statement_latex: [{}],
+        statement_none: [{}],
+        pictures_left_out: [{ files: 'a.eps, b.png' }],
         extra_testset: [{ name: 'pretests' }],
         compiled_with: [{ file: 'FILE' }],
         zero_points: [{ tests: '1, 2' }],
@@ -410,7 +453,6 @@ describe('every message the API can send', () => {
         points_differ: [{ group: 'G1', points: '30', tests: '28.5', used: 'group' }, { group: 'G1', points: '30', tests: '28.5', used: 'tests' }],
         needs_left_out: [{ group: 'G1', needs: 'G2' }],
         needs_full: [{ tests: '4, 5' }],
-        not_whole: [{ kind: 'test', name: '7', points: '2.5' }, { kind: 'group', name: 'G1', points: '2.5' }],
         groups_without_points: [{}],
         each_test_without_points: [{ group: 'G1', points: '30' }],
         unknown_policy: [{ group: 'G1', policy: 'POLICY' }],
@@ -426,7 +468,7 @@ describe('every message the API can send', () => {
         bad_options: [{}],
     };
     // These args are keys to translate, not text to show.
-    const keys = new Set(['what', 'used', 'kind', 'why', 'type']);
+    const keys = new Set(['what', 'used', 'why', 'type']);
 
     it.each([['en', en], ['vi', vi]] as const)('is worded in %s', (locale, catalog) => {
         const notes = catalog.Admin.polygonImport.notes as Record<string, string>;

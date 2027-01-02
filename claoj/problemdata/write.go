@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 
 	"github.com/CLAOJ/claoj/config"
 	"gopkg.in/yaml.v3"
@@ -16,7 +17,7 @@ import (
 // carries its cases in Batched; they score only Points together.
 type Case struct {
 	In, Out      string
-	Points       int
+	Points       float64
 	Pretest      bool
 	Batched      []Case
 	Dependencies []int // earlier batches (1-based) this one needs
@@ -109,14 +110,14 @@ func Write(code string, cases []Case, read func(name string) ([]byte, error)) (s
 				continue
 			}
 			if c.Batched == nil {
-				out = append(out, map[string]any{"in": c.In, "out": c.Out, "points": c.Points})
+				out = append(out, map[string]any{"in": c.In, "out": c.Out, "points": pointsNode(c.Points)})
 				continue
 			}
 			var sub []map[string]any
 			for _, b := range c.Batched {
 				sub = append(sub, map[string]any{"in": b.In, "out": b.Out})
 			}
-			m := map[string]any{"points": c.Points, "batched": sub}
+			m := map[string]any{"points": pointsNode(c.Points), "batched": sub}
 			if len(c.Dependencies) > 0 {
 				m["dependencies"] = c.Dependencies
 			}
@@ -143,6 +144,11 @@ func Write(code string, cases []Case, read func(name string) ([]byte, error)) (s
 		return "", err
 	}
 	return archive, nil
+}
+
+// pointsNode writes points without an exponent: the judges read 1e+06 as text.
+func pointsNode(points float64) *yaml.Node {
+	return &yaml.Node{Kind: yaml.ScalarNode, Value: strconv.FormatFloat(points, 'f', -1, 64)}
 }
 
 func writeFileAtomic(path string, data []byte) error {

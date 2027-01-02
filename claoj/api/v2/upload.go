@@ -10,6 +10,7 @@ import (
 
 	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/db"
+	"github.com/CLAOJ/claoj/media"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/storage"
 	"github.com/gin-gonic/gin"
@@ -32,8 +33,8 @@ type uploadPurpose struct {
 }
 
 var (
-	purposeImage  = uploadPurpose{"image", storage.Public, maxMarkdownImageBytes, markdownImageExts, "media/"}
-	purposeAvatar = uploadPurpose{"avatar", storage.Public, 1 << 20, markdownImageExts, "avatars/"}
+	purposeImage  = uploadPurpose{"image", storage.Public, media.MaxBytes, media.Exts, "media/"}
+	purposeAvatar = uploadPurpose{"avatar", storage.Public, 1 << 20, media.Exts, "avatars/"}
 	purposePDF    = uploadPurpose{"pdf", storage.Private, 20 << 20, map[string]string{"application/pdf": ".pdf"}, ""}
 )
 

@@ -24,7 +24,8 @@ Two ownership classes, and the difference matters:
    `scripts/` (`scripts/v2_runtime_tables.sql` to add, `scripts/cleanup_v2_tables.sql`
    to remove what the deleted v2 migrations had created). The DDL guard that
    enforced this in Go (`claoj/db/ddl_guard.go`) was deleted on 2026-12-01, so
-   the invariant is now procedural.
+   the invariant is now procedural. One exception: `models.WidenTestPoints`
+   changes `judge_problemtestcase.points` to DOUBLE when the API starts.
 2. **v2-owned tables**. AutoMigrated on API start by `models.MigrateV2Owned(db)`,
    scoped to `models.V2OwnedModels` (`claoj/models/v2_owned.go`):
 
@@ -475,7 +476,7 @@ One testcase inside a problem's dataset.
 | input_file | VARCHAR(100) | N | | default `''` |
 | output_file | VARCHAR(100) | N | | default `''` |
 | generator_args | LONGTEXT | N | | default `''` |
-| points | INT | Y | | |
+| points | DOUBLE | Y | | INT in v1; the API widens it on start (`models.WidenTestPoints`) |
 | is_pretest | TINYINT(1) | N | | default 0 |
 | output_prefix | INT | Y | | |
 | output_limit | INT | Y | | |

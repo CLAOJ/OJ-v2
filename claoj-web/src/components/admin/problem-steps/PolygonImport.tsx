@@ -6,7 +6,9 @@ import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import api from '@/lib/api';
 import { adminErrorMessage, adminPolygonApi, type PolygonMessage, type PolygonUpload } from '@/lib/adminApi';
-import { formatMemoryLimit } from '@/lib/utils';
+import { validTimeLimit } from '@/lib/adminForms';
+import { usePackageWords } from './packageNotes';
+import { cn, formatMemoryLimit, formatTestPts } from '@/lib/utils';
 import { Link, useRouter } from '@/navigation';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
@@ -18,12 +20,16 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { TagSelect } from '@/components/ui/TagSelect';
 import { MAX_CODE, validCode } from '@/lib/problemCode';
 import { DEFAULT_POINTS } from '@/lib/problemSteps';
+import { FieldError, errorProps } from '../FormErrorList';
 import { PartHead } from './Fold';
 import { keepPackageNotes } from './PackageNotes';
 import { PointsGuide } from './PointsGuide';
 
 const MAX_PACKAGE = 512 << 20; // the server's limit for the unpacked package
 const CODE_REFUSALS = ['bad_code', 'code_taken', 'files_exist'];
+
+/** Memory as the forms ask for it, from KB. */
+const megabytes = (kb: number) => +(kb / 1024).toFixed(3);
 
 type Failure = { response?: { status?: number; data?: Partial<PolygonMessage> } };
 
@@ -36,13 +42,15 @@ function isFault(err: unknown): boolean {
 /** Makes a hidden problem of a Polygon package. */
 export function PolygonImport() {
     const t = useTranslations('Admin.polygonImport');
+    const tForm = useTranslations('Admin.problemForm');
+    const words = usePackageWords();
     const tAdmin = useTranslations('Admin');
     const tCommon = useTranslations('Common');
     const router = useRouter();
     const queryClient = useQueryClient();
     const [progress, setProgress] = useState(0);
     const [uploaded, setUploaded] = useState<PolygonUpload | null>(null);
-    const [form, setForm] = useState({ code: '', name: '', points: String(DEFAULT_POINTS), groupId: '', languageIds: null as number[] | null });
+    const [form, setForm] = useState({ code: '', name: '', points: String(DEFAULT_POINTS), groupId: '', languageIds: null as number[] | null, time: '', memory: '', partial: true });
 
     const { data: groups } = useQuery<{ data: { id: number; name: string }[] }>({
         queryKey: ['problem-groups'],
@@ -74,6 +82,8 @@ export function PolygonImport() {
         },
     });
 
+    const memoryChanged = !load.data || form.memory !== String(megabytes(load.data.memory_limit));
+
     const create = useMutation({
         mutationFn: (upload: PolygonUpload) => adminPolygonApi.create(upload, {
             code: form.code,
@@ -81,6 +91,10 @@ export function PolygonImport() {
             points: Number(form.points),
             group_id: form.groupId ? Number(form.groupId) : undefined,
             allowed_lang_ids: chosen,
+            time_limit: Number(form.time),
+            // The server's own rounding of bytes to KB stays when nobody changed it.
+            memory_limit: memoryChanged ? Math.round(Number(form.memory) * 1024) : undefined,
+            partial: load.data?.choose_scoring ? form.partial : undefined,
         }),
         // Here and not in mutate(): a failed Create may have made the problem, and so may one the user walked away from.
         onSettled: () => { queryClient.invalidateQueries({ queryKey: ['admin-problems'] }); },
@@ -93,6 +107,9 @@ export function PolygonImport() {
                 ...f,
                 code: pkg.short_name.replace(/[^A-Za-z0-9_]/g, '_').replace(/^[^A-Za-z0-9]+/, '').slice(0, MAX_CODE),
                 name: pkg.name,
+                time: String(pkg.time_limit),
+                memory: String(megabytes(pkg.memory_limit)),
+                partial: true,
             })),
         });
     };
@@ -108,23 +125,13 @@ export function PolygonImport() {
         create.mutate(uploaded, {
             onSuccess: ({ data }) => {
                 toast.success(t('created'));
-                keepPackageNotes(data.problem.code, notesOf(data.notes ?? []));
+                keepPackageNotes(data.problem.code, (data.notes ?? []).map(inWords));
                 router.push(`/admin/problems/${data.problem.code}/edit`);
             },
         });
     };
 
-    /** The message in the page's language, or undefined for a code the page does not know. */
-    const words = ({ code, args }: Partial<PolygonMessage>): string | undefined => {
-        if (code === 'too_big' && !args?.entries) {
-            return t('notes.too_big_size', { max: Math.floor(Number(args?.max) / 2 ** 20) });
-        }
-        if (code === 'file_io') {
-            // One of the two is empty when only the other is a file.
-            return t('notes.file_io', { input: args?.input || '-', output: args?.output || '-' });
-        }
-        return code && t.has(`notes.${code}`) ? t(`notes.${code}`, args ?? {}) : undefined;
-    };
+    const inWords = (note: PolygonMessage) => words(note) ?? note.text;
     const errorText = (err: unknown, fallback: string) =>
         words((err as Failure).response?.data ?? {}) ?? adminErrorMessage(err, fallback);
 
@@ -137,16 +144,13 @@ export function PolygonImport() {
         && (isFault(load.error) || (load.error as Failure).response?.data?.code === 'busy');
 
     const codeFits = validCode(form.code);
-    const ready = codeFits && !!form.name.trim() && Number(form.points) > 0 && chosen.length > 0;
+    const timeError = validTimeLimit(Number(form.time)) ? undefined : tForm('timeLimitInvalid');
+    const memoryError = Number(form.memory) >= 1 ? undefined : tForm('memoryLimitInvalid');
+    const ready = codeFits && !!form.name.trim() && Number(form.points) > 0 && chosen.length > 0 && !timeError && !memoryError;
     const phase = progress < 100 && !uploaded ? t('uploading') : t('reading');
     const allLanguages = allLanguageIds.length > 0 && allLanguageIds.every(id => chosen.includes(id));
 
-    const notesOf = (notes: PolygonMessage[]) => [
-        ...(pkg?.statement.kind === 'latex' ? [t('statementLatex')] : []),
-        ...(pkg?.statement.kind === 'none' ? [t('statementNone')] : []),
-        ...notes.map(note => words(note) ?? note.text),
-    ];
-    const warnings = pkg ? notesOf(pkg.notes) : [];
+    const warnings = pkg?.notes.map(inWords) ?? [];
 
     return (
         <div className="space-y-6">
@@ -193,19 +197,29 @@ export function PolygonImport() {
                         <h2 className="text-lg font-semibold break-words">{pkg.name || pkg.short_name}</h2>
                         <dl className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm">
                             {[
-                                [t('timeLimit'), t('seconds', { seconds: String(pkg.time_limit) })],
-                                [t('memoryLimit'), formatMemoryLimit(pkg.memory_limit)],
+                                [t('timeLimit'), t('seconds', { seconds: String(pkg.time_limit) }), !pkg.limits_ok.time],
+                                [t('memoryLimit'), formatMemoryLimit(pkg.memory_limit), !pkg.limits_ok.memory],
                                 [t('tests'), pkg.tests],
                                 [t('checker'), t(`checkers.${pkg.checker}`)],
                                 [t('statement'), t(`statements.${pkg.statement.kind}`, { language: pkg.statement.language })],
-                            ].map(([label, value]) => (
-                                <div key={label}>
+                            ].map(([label, value, wrong]) => (
+                                <div key={String(label)}>
                                     <dt className="text-muted-foreground">{label}</dt>
-                                    <dd className="font-medium break-words">{value}</dd>
+                                    <dd className={cn('font-medium break-words', wrong && 'text-destructive')}>
+                                        {value}{wrong && <span className="block text-xs font-normal">{t('limitRefused')}</span>}
+                                    </dd>
                                 </div>
                             ))}
                         </dl>
-                        <div className="max-h-96 overflow-y-auto">
+                        {pkg.single_tests.count > 0 && (
+                            <p className="text-sm">
+                                <span className="font-medium">{t('singleTests', { count: pkg.single_tests.count })}</span>{' '}
+                                {pkg.single_tests.each !== null
+                                    ? t('singleEach', { each: formatTestPts(pkg.single_tests.each), points: formatTestPts(pkg.single_tests.points) })
+                                    : t('singleTotal', { points: formatTestPts(pkg.single_tests.points) })}
+                            </p>
+                        )}
+                        {pkg.subtasks.length > 0 && <div className="max-h-96 overflow-y-auto">
                             <Table>
                                 <TableHeader>
                                     <TableRow>
@@ -219,14 +233,14 @@ export function PolygonImport() {
                                     {pkg.subtasks.map((sub, i) => (
                                         <TableRow key={i}>
                                             <TableCell>{i + 1}</TableCell>
-                                            <TableCell>{sub.points}</TableCell>
+                                            <TableCell>{formatTestPts(sub.points)}</TableCell>
                                             <TableCell>{sub.tests}</TableCell>
                                             <TableCell>{sub.needs.join(', ') || '-'}</TableCell>
                                         </TableRow>
                                     ))}
                                 </TableBody>
                             </Table>
-                        </div>
+                        </div>}
                         {warnings.length > 0 && (
                             <Alert variant="warning">
                                 <AlertTitle>{t('warnings')}</AlertTitle>
@@ -282,6 +296,28 @@ export function PolygonImport() {
                                     {groups?.data.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
                                 </Select>
                             </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="polygon-time">{tForm('timeLimitLabel')}</Label>
+                                <Input id="polygon-time" type="number" step="any" value={form.time} onChange={(e) => edit({ time: e.target.value })} {...errorProps('polygon-time', timeError)} />
+                                <FieldError id="polygon-time" message={timeError} />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="polygon-memory">{tForm('memoryLimitLabel')}</Label>
+                                <Input id="polygon-memory" type="number" step="any" value={form.memory} onChange={(e) => edit({ memory: e.target.value })} {...errorProps('polygon-memory', memoryError)} />
+                                <FieldError id="polygon-memory" message={memoryError} />
+                            </div>
+                            {pkg.choose_scoring && (
+                                <fieldset className="md:col-span-2">
+                                    <legend className="text-sm font-medium">{t('scoring')}</legend>
+                                    <p className="text-xs text-muted-foreground">{t('scoringHint')}</p>
+                                    {[true, false].map(partial => (
+                                        <label key={String(partial)} className="flex min-h-10 cursor-pointer items-center gap-2 text-sm">
+                                            <input type="radio" name="polygon-scoring" className="h-5 w-5" checked={form.partial === partial} onChange={() => edit({ partial })} />
+                                            {t(partial ? 'scoringPartial' : 'scoringWhole')}
+                                        </label>
+                                    ))}
+                                </fieldset>
+                            )}
                             <div className="space-y-2 md:col-span-2">
                                 <div className="flex items-center justify-between">
                                     <Label htmlFor="polygon-languages">{t('languages')}</Label>

@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/CLAOJ/claoj/db"
+	"github.com/CLAOJ/claoj/media"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/stretchr/testify/require"
 )
@@ -83,8 +84,8 @@ func TestUserImages(t *testing.T) {
 	require.NoError(t, db.DB.Exec("DELETE FROM django_flatpage").Error)
 
 	require.Equal(t, http.StatusOK, remove(fx.admin.ID, got.Images[0].ID))
-	_, err = os.Stat(filepath.Join(markdownMediaDir, path.Base(second)))
+	_, err = os.Stat(filepath.Join(media.Dir, path.Base(second)))
 	require.ErrorIs(t, err, os.ErrNotExist)
-	require.FileExists(t, filepath.Join(markdownMediaDir, path.Base(first)))
+	require.FileExists(t, filepath.Join(media.Dir, path.Base(first)))
 	require.Equal(t, 1, list(fx.admin.ID).Total)
 }

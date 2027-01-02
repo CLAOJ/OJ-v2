@@ -4,17 +4,20 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/CLAOJ/claoj/db"
+	"github.com/CLAOJ/claoj/media"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/polygon"
 	"github.com/CLAOJ/claoj/problemdata"
@@ -29,6 +32,9 @@ type importOptions struct {
 	GroupID        uint
 	AllowedLangIDs []uint
 	AuthorID       uint
+	Partial        *bool    // used when the package leaves the scoring open; nil is partial
+	TimeLimit      *float64 // seconds; nil is the package's, as for the memory
+	MemoryLimit    *uint    // KB
 }
 
 const (
@@ -36,6 +42,7 @@ const (
 	maxExampleFile = 64 << 10 // longer examples are of no use on a page
 	maxCustomFile  = 100      // judge_problemdata.custom_checker and custom_grader
 	testlibArgs    = `{"type":"testlib","lang":"CPP17"}`
+	maxPictures    = 50 // of one statement
 )
 
 // maxWholeFile limits a file the import reads whole, a variable so a test can shrink it.
@@ -51,16 +58,17 @@ func importPolygon(ctx context.Context, dir string, pkg *polygon.Package, opt im
 		return nil, err
 	}
 	defer closeStatement()
-	_, planned, err := pkg.Subtasks()
-	if err != nil {
-		return nil, err
+	if opt.Partial != nil && draft.ChooseScoring {
+		draft.Partial = *opt.Partial
 	}
-	notes := append(append([]polygon.Message{}, pkg.Notes...), planned...)
-	if draft.sampleNote != nil {
-		notes = append(notes, *draft.sampleNote)
+	if opt.TimeLimit != nil {
+		draft.TimeLimit = *opt.TimeLimit
+	}
+	if opt.MemoryLimit != nil {
+		draft.MemoryLimit = *opt.MemoryLimit
 	}
 	_, err = draft.Create(ctx)
-	return notes, err
+	return draft.Notes, err
 }
 
 // FromPackage fills the draft in from the zipped package, and names it after the
@@ -101,38 +109,48 @@ func (d *ProblemDraft) FromPackage(ctx context.Context, zipPath string) (cleanup
 // fromPackage fills the draft in from the package unpacked into dir, which has to
 // stay until the draft is created. The caller closes the statement after that.
 func (d *ProblemDraft) fromPackage(dir string, pkg *polygon.Package) (closeStatement func(), err error) {
-	subtasks, _, err := pkg.Subtasks()
+	plan, err := pkg.Plan()
 	if err != nil {
 		return nil, err
 	}
 	if err := d.check(); err != nil {
 		return nil, err
 	}
-	if d.grading, err = packageGrading(d.Code, dir, pkg); err != nil {
+	if d.grading, err = packageGrading(d.Code, pkg); err != nil {
 		return nil, err
 	}
-	pdf, description, err := openStatement(dir, pkg)
+	st, err := openStatement(dir, pkg)
 	if err != nil {
 		return nil, err
 	}
-	closeStatement = func() {}
-	if d.PDF == nil && d.Description == "" {
-		d.Description = description
-		if pdf != nil {
-			d.PDF = pdf
+	closeStatement = func() {
+		if st.pdf != nil {
+			st.pdf.Close()
 		}
 	}
-	if pdf != nil {
-		closeStatement = func() { pdf.Close() }
+	d.Notes = append(append([]polygon.Message{}, pkg.Notes...), plan.Notes...)
+	if d.PDF == nil && d.Description == "" {
+		d.Description = st.text
+		d.pictures, d.describe = st.pictures, st.describe
+		if st.pdf != nil {
+			d.PDF = st.pdf
+		}
+		d.Notes = append(d.Notes, st.notes...)
 	}
-	if d.sample, d.sampleNote, err = mainSolution(dir, pkg, d.AllowedLangIDs); err != nil {
+	sample, sampleNote, err := mainSolution(dir, pkg, d.AllowedLangIDs)
+	if err != nil {
 		closeStatement()
 		return nil, err
 	}
-	d.Partial = len(subtasks) > 1
+	d.sample = sample
+	if sampleNote != nil {
+		d.Notes = append(d.Notes, *sampleNote)
+	}
+	d.ChooseScoring = plan.Choose
+	d.Partial = plan.Choose || len(plan.Entries) > 1
 	d.TimeLimit = float64(pkg.TimeLimitMS) / 1000
 	d.MemoryLimit = uint((pkg.MemoryLimitBytes + 1023) / 1024)
-	d.saveTests = func(p models.Problem) error { return saveImportedTests(p, dir, pkg, subtasks, d.grading) }
+	d.saveTests = func(p models.Problem) error { return saveImportedTests(p, dir, pkg, plan.Entries, d.grading) }
 	d.savePrograms = func() error { return savePrograms(d.Code, dir, pkg) }
 	return closeStatement, nil
 }
@@ -177,24 +195,28 @@ func mainSolution(dir string, pkg *polygon.Package, languageIDs []uint) (*soluti
 	return &solution.Input{IsMain: true, LanguageID: ids[key], Source: text}, nil, nil
 }
 
-// packageGrading is what the judge runs. An interactor decides the verdict alone,
-// so the checker beside it stays the standard one.
-func packageGrading(code, dir string, pkg *polygon.Package) (problemdata.Grading, error) {
+// packageGrading is what the judge runs. A solution that an interactor lets pass is
+// still looked at by the checker of the package.
+func packageGrading(code string, pkg *polygon.Package) (problemdata.Grading, error) {
 	g := problemdata.Grading{Checker: "standard", Grader: "standard"}
-	what, file := "checker", pkg.Checker
+	if pkg.Checker != "" {
+		g.Checker, g.CheckerArgs, g.CustomChecker = "bridged", testlibArgs, path.Base(pkg.Checker)
+	}
 	if pkg.Interactor != "" {
-		what, file = "interactor", pkg.Interactor
-		g.Grader, g.GraderArgs, g.CustomGrader = "interactive", testlibArgs, path.Base(file)
-	} else if file != "" {
-		g.Checker, g.CheckerArgs, g.CustomChecker = "bridged", testlibArgs, path.Base(file)
+		g.Grader, g.GraderArgs, g.CustomGrader = "interactive", testlibArgs, path.Base(pkg.Interactor)
+	} else if pkg.InputFile != "" || pkg.OutputFile != "" {
+		args, err := json.Marshal(map[string]string{"io_method": "file", "io_input_file": pkg.InputFile, "io_output_file": pkg.OutputFile})
+		if err != nil {
+			return g, err
+		}
+		g.GraderArgs = string(args)
 	}
-	if file == "" {
-		return g, nil
+	for what, file := range map[string]string{"checker": g.CustomChecker, "interactor": g.CustomGrader} {
+		if utf8.RuneCountInString(customFile(code, file)) > maxCustomFile {
+			return g, polygon.BadFile(what, file, "the file name is too long")
+		}
 	}
-	if utf8.RuneCountInString(customFile(code, path.Base(file))) > maxCustomFile {
-		return g, polygon.BadFile(what, file, "the file name is too long")
-	}
-	return g, checkWholeFile(dir, what, file)
+	return g, nil
 }
 
 // checkWholeFile refuses a file too big to be read whole.
@@ -230,45 +252,112 @@ func exampleFiles(folder string) func(string) (string, bool) {
 	}
 }
 
-// openStatement gives the statement as an open PDF, or else as the Markdown its
-// LaTeX source becomes, which is the description.
-func openStatement(dir string, pkg *polygon.Package) (*os.File, string, error) {
+// statement is what the import takes as the statement: a PDF, or the Markdown its LaTeX
+// source becomes, which is the description.
+type statement struct {
+	pdf      *os.File
+	text     string                                        // without the pictures
+	pictures []string                                      // the files of those that can be shown, in order
+	describe func(address func(file string) string) string // the text with them
+	notes    []polygon.Message
+}
+
+func openStatement(dir string, pkg *polygon.Package) (statement, error) {
 	st, ok := pkg.Statement()
 	if !ok {
-		return nil, "", nil
+		return statement{notes: []polygon.Message{polygon.StatementNone()}}, nil
 	}
 	file := filepath.Join(dir, filepath.FromSlash(st.Path))
 	if !st.PDF {
 		if err := checkWholeFile(dir, "statement", st.Path); err != nil {
-			return nil, "", err
+			return statement{}, err
 		}
 		source, err := os.ReadFile(file)
 		if err != nil {
-			return nil, "", err
+			return statement{}, err
 		}
-		text := polygon.Markdown(string(bytes.TrimPrefix(source, []byte("\ufeff"))), exampleFiles(filepath.Dir(file)))
-		return nil, text, nil
+		return latexStatement(string(bytes.TrimPrefix(source, []byte("\ufeff"))), filepath.Dir(file)), nil
 	}
 	f, err := os.Open(file)
 	if err != nil {
-		return nil, "", err
+		return statement{}, err
 	}
 	head := make([]byte, 512)
 	n, _ := io.ReadFull(f, head)
 	if http.DetectContentType(head[:n]) != "application/pdf" {
 		f.Close()
-		return nil, "", polygon.BadFile("statement", st.Path, "the file is not a PDF")
+		return statement{}, polygon.BadFile("statement", st.Path, "the file is not a PDF")
 	}
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		f.Close()
-		return nil, "", err
+		return statement{}, err
 	}
-	return f, "", nil
+	return statement{pdf: f}, nil
 }
 
-// saveImportedTests writes the problem data row, and per subtask an S row, a C row
-// per test and an E row, with the test files as <n>.in and <n>.out.
-func saveImportedTests(p models.Problem, dir string, pkg *polygon.Package, subtasks []polygon.Subtask, g problemdata.Grading) error {
+// latexStatement turns a LaTeX source into Markdown and looks for its pictures, which lie
+// in the same folder.
+func latexStatement(source, folder string) statement {
+	files := map[string]string{} // by the name in the text; "" for one that cannot be shown
+	var shown, left []string
+	st := statement{}
+	st.text = polygon.Markdown(source, exampleFiles(folder), func(name string) string {
+		if _, seen := files[name]; !seen {
+			files[name] = ""
+			if file := pictureFile(folder, name); file != "" && (slices.Contains(shown, file) || len(shown) < maxPictures) {
+				files[name] = file
+				if !slices.Contains(shown, file) {
+					shown = append(shown, file)
+				}
+			} else {
+				left = append(left, name)
+			}
+		}
+		return ""
+	})
+	st.pictures = shown
+	st.describe = func(address func(string) string) string {
+		return polygon.Markdown(source, exampleFiles(folder), func(name string) string {
+			if files[name] == "" {
+				return ""
+			}
+			return address(files[name])
+		})
+	}
+	st.notes = append(st.notes, polygon.StatementLatex())
+	if len(left) > 0 {
+		st.notes = append(st.notes, polygon.PicturesLeftOut(left))
+	}
+	return st
+}
+
+// pictureFile is the file a LaTeX source means by a picture, or "" when the site cannot
+// show it. LaTeX finds the ending of a name by itself.
+func pictureFile(folder, name string) string {
+	tries := []string{name}
+	if path.Ext(name) == "" {
+		tries = nil
+		for _, ext := range []string{".png", ".jpg", ".jpeg", ".gif", ".webp"} {
+			tries = append(tries, name+ext)
+		}
+	}
+	for _, try := range tries {
+		f, err := os.OpenInRoot(folder, filepath.FromSlash(try))
+		if err != nil {
+			continue
+		}
+		_, err = media.Check(f)
+		f.Close()
+		if err == nil {
+			return filepath.Join(folder, filepath.FromSlash(try))
+		}
+	}
+	return ""
+}
+
+// saveImportedTests writes the problem data row, a C row per test, and an S row before and
+// an E row after the tests of a subtask, with the test files as <n>.in and <n>.out.
+func saveImportedTests(p models.Problem, dir string, pkg *polygon.Package, entries []polygon.Entry, g problemdata.Grading) error {
 	testCaseDir := filepath.Join("data", "problems", p.Code, "testcase")
 	if err := os.MkdirAll(testCaseDir, 0o755); err != nil {
 		return err
@@ -288,24 +377,34 @@ func saveImportedTests(p models.Problem, dir string, pkg *polygon.Package, subta
 			r.DatasetID, r.Order = p.ID, order
 			return tx.Create(&r).Error
 		}
-		for _, sub := range subtasks {
-			needs := make([]string, len(sub.Needs))
-			for i, need := range sub.Needs {
-				needs[i] = strconv.Itoa(need)
-			}
-			if err := row(models.ProblemTestCase{Type: "S", Points: &sub.Points, BatchDependencies: strings.Join(needs, ",")}); err != nil {
+		// points is nil inside a subtask, which has them itself.
+		test := func(i int, points *float64) error {
+			number++
+			in, out := fmt.Sprintf("%d.in", number), fmt.Sprintf("%d.out", number)
+			if err := copyTestFile(filepath.Join(dir, filepath.FromSlash(pkg.Tests[i].Input)), filepath.Join(testCaseDir, in)); err != nil {
 				return err
 			}
-			for _, i := range sub.Tests {
-				number++
-				in, out := fmt.Sprintf("%d.in", number), fmt.Sprintf("%d.out", number)
-				if err := copyTestFile(filepath.Join(dir, filepath.FromSlash(pkg.Tests[i].Input)), filepath.Join(testCaseDir, in)); err != nil {
+			if err := copyTestFile(filepath.Join(dir, filepath.FromSlash(pkg.Tests[i].Answer)), filepath.Join(testCaseDir, out)); err != nil {
+				return err
+			}
+			return row(models.ProblemTestCase{Type: "C", InputFile: in, OutputFile: out, Points: points})
+		}
+		for _, entry := range entries {
+			if entry.Single {
+				if err := test(entry.Tests[0], &entry.Points); err != nil {
 					return err
 				}
-				if err := copyTestFile(filepath.Join(dir, filepath.FromSlash(pkg.Tests[i].Answer)), filepath.Join(testCaseDir, out)); err != nil {
-					return err
-				}
-				if err := row(models.ProblemTestCase{Type: "C", InputFile: in, OutputFile: out}); err != nil {
+				continue
+			}
+			needs := make([]string, len(entry.Needs))
+			for i, need := range entry.Needs {
+				needs[i] = strconv.Itoa(need)
+			}
+			if err := row(models.ProblemTestCase{Type: "S", Points: &entry.Points, BatchDependencies: strings.Join(needs, ",")}); err != nil {
+				return err
+			}
+			for _, i := range entry.Tests {
+				if err := test(i, nil); err != nil {
 					return err
 				}
 			}
@@ -354,18 +453,20 @@ func copyTestFile(source, target string) error {
 	return out.Close()
 }
 
-// savePrograms saves the checker or interactor for the judge under its own name.
+// savePrograms saves the checker and the interactor for the judge under their own names,
+// with the headers of the package in them.
 func savePrograms(code, dir string, pkg *polygon.Package) error {
-	file := pkg.Checker
-	if pkg.Interactor != "" {
-		file = pkg.Interactor
+	for _, file := range []string{pkg.Checker, pkg.Interactor} {
+		if file == "" {
+			continue
+		}
+		source, _, err := pkg.Program(dir, file)
+		if err != nil {
+			return err
+		}
+		if err := problemdata.SaveFile(code, path.Base(file), []byte(source)); err != nil {
+			return err
+		}
 	}
-	if file == "" {
-		return nil
-	}
-	data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(file)))
-	if err != nil {
-		return err
-	}
-	return problemdata.SaveFile(code, path.Base(file), data)
+	return nil
 }
