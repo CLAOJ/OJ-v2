@@ -379,7 +379,7 @@ export default function ProblemForm({
                         onKind={setPicked}
                         shown={seen}
                         file={file}
-                        onFile={setFile}
+                        onFile={next => { setFile(next); setPicked('pdf'); }}
                         savedPdf={!!saved.pdf_url}
                         markdownOnly={!!initialData?.is_full_markup}
                         staff={!draftOnly && !organizationOnly}

@@ -299,6 +299,16 @@ describe('the PDF of a stored problem', () => {
         expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ pdf_url: 'theirs.pdf' }), expect.objectContaining({ pdf_url: 'theirs.pdf' }));
     });
 
+    it('that was chosen stays when somebody else takes the stored one away', async () => {
+        const client = new QueryClient();
+        const form = (pdfUrl: string) => <QueryClientProvider client={client}><ProblemForm initialData={withPdf} pdfUrl={pdfUrl} onSubmit={jest.fn()} /></QueryClientProvider>;
+        const view = render(form('old.pdf'));
+        await screen.findByLabelText('C++17');
+        await choose(pdf());
+        view.rerender(form(''));
+        expect(screen.getByText('de.pdf')).toBeInTheDocument();
+    });
+
     it('comes back with undo', async () => {
         await open();
         await choose(pdf());
