@@ -8,7 +8,7 @@ import { AlertTriangle, FileUp, Loader2, Play, Save } from 'lucide-react';
 import CodeEditor from '@/components/ui/CodeEditor';
 import { Select } from '@/components/ui/Select';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
-import { useSolutionRefusal } from '@/hooks/useProblemSolutions';
+import { useSolutionRefusal } from '@/components/admin/problem-steps/useProblemSolutions';
 import { problemSolutionsApi, type Expected, type ProblemSolution, type ProblemSolutions } from '@/lib/problemSolutions';
 import { preferredLanguage } from '@/lib/codeDraft';
 import { inputClass } from './Fold';

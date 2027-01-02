@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
 import { adminProblemDataApi, adminErrorMessage } from '@/lib/adminApi';
-import { problemChanged } from '@/hooks/useProblemSolutions';
+import { problemChanged } from '@/components/admin/problem-steps/useProblemSolutions';
 import { FolderOpen, FileText, Trash2, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 

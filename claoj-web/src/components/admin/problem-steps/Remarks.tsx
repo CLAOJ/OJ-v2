@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import { Check, CircleAlert, Loader2 } from 'lucide-react';
 import { REMARK_PART, problemCheckApi, type CheckRemark, type ProblemCheck } from '@/lib/problemCheck';
 import { seconds } from '@/lib/problemSolutions';
-import { problemChanged } from '@/hooks/useProblemSolutions';
+import { problemChanged } from '@/components/admin/problem-steps/useProblemSolutions';
 import type { Part } from '@/lib/problemSteps';
 import { Select } from '@/components/ui/Select';
 import { RejudgeButton } from './RejudgeButton';

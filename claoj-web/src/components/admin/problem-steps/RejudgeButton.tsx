@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { Loader2, Play } from 'lucide-react';
-import { solutionsKey, useSolutionRefusal } from '@/hooks/useProblemSolutions';
+import { solutionsKey, useSolutionRefusal } from '@/components/admin/problem-steps/useProblemSolutions';
 import { problemSolutionsApi } from '@/lib/problemSolutions';
 
 /** Judges the sample code and the check codes again; useProblemSolutions follows them. */

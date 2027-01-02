@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { Loader2, Save, Trash2 } from 'lucide-react';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
-import { problemChanged } from '@/hooks/useProblemSolutions';
+import { problemChanged } from '@/components/admin/problem-steps/useProblemSolutions';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { adminProblemDataApi } from '@/lib/adminApi';
 import { apiErrorMessage } from '@/lib/apiError';

@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 import { PART_OF, partsOf, partState, type Part } from '@/lib/problemSteps';
 import type { AdminProblemDetail } from '@/types';
 import { Select } from '@/components/ui/Select';
-import { useProblemSolutions } from '@/hooks/useProblemSolutions';
+import { useProblemSolutions } from '@/components/admin/problem-steps/useProblemSolutions';
 import { RejudgeButton } from './RejudgeButton';
 
 const ICONS = { done: Check, missing: AlertTriangle, look: CircleAlert, plain: Circle };

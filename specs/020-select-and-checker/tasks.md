@@ -46,14 +46,14 @@ First, because the other parts use it. **Independent test**: quickstart 5.
 
 **Independent test**: quickstart 9 to 13.
 
-- [ ] T019 [US5] `storePDF` in `claoj/api/v2/admin/problem_data_pdf.go`: a name of its own for every file, also on disk; a failed update leaves row and old file; size and content checked in both ways in; files of imports stay as they are. Tests: a failed update, 21 MB, a picture called `.pdf` (FR-024, FR-026, R10, R12)
-- [ ] T020 [US5] `claoj/jobs/old_pdf.go`: deletes a replaced file after 10 minutes unless a problem uses it; called from `problem_data_pdf.go` and `claoj/api/v2/upload.go`. Delete clears the row first (FR-024, SC-010, R10)
-- [ ] T021 [US5] `pdf_url: ""` in `claoj/api/v2/admin_problem.go` and `claoj/service/problem/problem_service.go`: for organizations and suggesters too, refused without text, the file goes after the row. Tests: each kind of person, another value from them is ignored (FR-025, FR-027, R11)
-- [ ] T022 [US5] `claoj/api/v2/problem.go` gives out PDFs of 20 MB from disk, streamed (FR-026, R12)
-- [ ] T023 [P] [US5] `PdfStatementViewer.tsx` shows a chosen file; a password or a broken file gives a sentence instead (FR-022, R13)
-- [ ] T024 [US5] `PdfField.tsx` and the choice of the kind in `StatementFields.tsx`: drop or choose, checks at once, name, size, pages, "Thay file", "Bỏ file"; text folded below with a note when there is some; address under "Nâng cao" for site staff; the note when a PDF will go; only "Soạn trên web" for who cannot edit. `PdfTab.tsx` and the box to tick go (FR-022, FR-026 to FR-028)
-- [ ] T025 [US5] The file in `ProblemForm.tsx`: part of unsaved, undo, leaving, Ctrl+S and the list of errors; file first, then fields; what failed stays unsaved and is named. Tests: each half failing, a new code with a new file, changing the kind back and forth (FR-024, FR-025)
-- [ ] T026 [US5] `claoj-web/src/hooks/useCreateProblem.ts` for the pages of the administrator and of an organization: create, send, next part; after a failure "Gửi lại" and "Mở bài", never a second problem, a question before leaving (FR-023, SC-009)
+- [X] T019 [US5] `storePDF` in `claoj/api/v2/admin/problem_data_pdf.go`: a name of its own for every file, also on disk; a failed update leaves row and old file; size and content checked in both ways in; files of imports stay as they are. Tests: a failed update, 21 MB, a picture called `.pdf` (FR-024, FR-026, R10, R12)
+- [X] T020 [US5] `claoj/jobs/old_pdf.go`: deletes a replaced file after 10 minutes unless a problem uses it; called from `problem_data_pdf.go` and `claoj/api/v2/upload.go`. Delete clears the row first (FR-024, SC-010, R10)
+- [X] T021 [US5] `pdf_url: ""` in `claoj/api/v2/admin_problem.go` and `claoj/service/problem/problem_service.go`: for organizations and suggesters too, refused without text, the file goes after the row. Tests: each kind of person, another value from them is ignored (FR-025, FR-027, R11)
+- [X] T022 [US5] `claoj/api/v2/problem.go` gives out PDFs of 20 MB from disk, streamed (FR-026, R12)
+- [X] T023 [P] [US5] `PdfStatementViewer.tsx` shows a chosen file; a password or a broken file gives a sentence instead (FR-022, R13)
+- [X] T024 [US5] `PdfField.tsx` and the choice of the kind in `StatementFields.tsx`: drop or choose, checks at once, name, size, pages, "Thay file", "Bỏ file"; text folded below with a note when there is some; address under "Nâng cao" for site staff; the note when a PDF will go; only "Soạn trên web" for who cannot edit. `PdfTab.tsx` and the box to tick go (FR-022, FR-026 to FR-028)
+- [X] T025 [US5] The file in `ProblemForm.tsx`: part of unsaved, undo, leaving, Ctrl+S and the list of errors; file first, then fields; what failed stays unsaved and is named. Tests: each half failing, a new code with a new file, changing the kind back and forth (FR-024, FR-025)
+- [X] T026 [US5] `claoj-web/src/components/admin/problem-steps/useCreateProblem.ts` for the pages of the administrator and of an organization: create, send, next part; after a failure "Gửi lại" and "Mở bài", never a second problem, a question before leaving (FR-023, SC-009)
 
 ## Phase 6: Polish
 

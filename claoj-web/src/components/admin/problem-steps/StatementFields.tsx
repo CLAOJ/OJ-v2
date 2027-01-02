@@ -1,6 +1,5 @@
 'use client';
 
-import type { ReactNode } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { useTranslations } from 'next-intl';
 import { validCode } from '@/lib/problemCode';
@@ -8,15 +7,26 @@ import { FieldError, errorProps } from '../FormErrorList';
 import type { ProblemFormData } from '../ProblemForm';
 import { StatementEditor } from '../problem-form/StatementEditor';
 import { Fold, inputClass, labelClass } from './Fold';
+import { PdfField } from './PdfField';
+
+/** Written here, or a PDF. */
+export type StatementKind = 'text' | 'pdf';
 
 /** What the solver reads. */
-export function StatementFields({ form, editing, savedCode, codeFixed, offerPdfLater, markdownOnly, staff, more, onNameTyped, onCodeTyped, pdf }: {
+export function StatementFields({ form, editing, savedCode, codeFixed, mayChoose, kind, onKind, file, onFile, savedPdf, markdownOnly, staff, more, onNameTyped, onCodeTyped }: {
     form: UseFormReturn<ProblemFormData>;
     editing: boolean;
     savedCode?: string;
     codeFixed?: boolean;
-    /** The statement may be a PDF that is uploaded after creating the problem. */
-    offerPdfLater?: boolean;
+    /** The statement may be a PDF. */
+    mayChoose?: boolean;
+    kind: StatementKind;
+    onKind: (kind: StatementKind) => void;
+    /** A PDF that was chosen and is not stored yet. */
+    file: File | null;
+    onFile: (file: File | null) => void;
+    /** There is a stored PDF. */
+    savedPdf?: boolean;
     /** Full-markup problems are always edited as Markdown. */
     markdownOnly?: boolean;
     /** Site staff also set what an organization does not. */
@@ -25,14 +35,21 @@ export function StatementFields({ form, editing, savedCode, codeFixed, offerPdfL
     more?: boolean;
     onNameTyped: (name: string) => void;
     onCodeTyped: (code: string) => void;
-    /** The upload of a PDF, for a problem that is stored. */
-    pdf?: ReactNode;
 }) {
     const t = useTranslations('Admin.problemForm');
     const tSteps = useTranslations('Admin.problemSteps');
     const { register, watch, setValue, formState: { errors, isSubmitted } } = form;
     const pdfUrl = watch('pdf_url');
     const summary = watch('summary');
+    const editor = (
+        <StatementEditor
+            value={watch('description')}
+            onChange={value => setValue('description', value, { shouldValidate: isSubmitted })}
+            hasPdf={kind === 'pdf'}
+            markdownOnly={markdownOnly}
+            error={kind === 'text' ? errors.description?.message : undefined}
+        />
+    );
 
     return (
         <>
@@ -75,41 +92,50 @@ export function StatementFields({ form, editing, savedCode, codeFixed, offerPdfL
                     </div>
                 </div>
 
-                {offerPdfLater && (
-                    <label className="flex min-h-10 items-center gap-2 cursor-pointer">
-                        <input type="checkbox" className="rounded w-5 h-5" {...register('pdf_later', { deps: ['description'] })} />
-                        <span className="text-sm font-medium">{t('pdfLaterLabel')}</span>
-                    </label>
+                {mayChoose && (
+                    <fieldset>
+                        <legend className={labelClass}>{t('pdf.kind')}</legend>
+                        <div className="grid gap-2 sm:grid-cols-2">
+                            {(['text', 'pdf'] as const).map(k => (
+                                <label key={k} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-sm font-medium transition-colors hover:bg-muted/60 has-checked:border-primary has-checked:bg-primary/5">
+                                    <input type="radio" name="statement-kind" className="h-4 w-4 accent-primary" checked={kind === k} onChange={() => onKind(k)} />
+                                    {t(`pdf.${k}`)}
+                                </label>
+                            ))}
+                        </div>
+                    </fieldset>
+                )}
+                {kind === 'text' && savedPdf && (
+                    <p role="status" className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm">{t('pdf.goes')}</p>
                 )}
 
-                <StatementEditor
-                    value={watch('description')}
-                    onChange={value => setValue('description', value, { shouldValidate: isSubmitted })}
-                    hasPdf={!!pdfUrl || !!watch('pdf_later')}
-                    markdownOnly={markdownOnly}
-                    error={errors.description?.message}
-                />
+                {kind === 'pdf' ? (
+                    <>
+                        <PdfField code={savedCode} stored={pdfUrl} file={file} onFile={onFile} error={errors.description?.message} />
+                        <Fold title={t('pdf.textFold')} set={watch('description').trim() ? t('pdf.textThere') : undefined}>
+                            <p className="text-sm text-muted-foreground">{t('pdf.textHint')}</p>
+                            {editor}
+                        </Fold>
+                        {staff && editing && (
+                            <Fold title={t('pdf.advanced')}>
+                                <div>
+                                    <label htmlFor="pdf-url" className={labelClass}>{t('pdfUrlLabel')}</label>
+                                    <input
+                                        id="pdf-url"
+                                        type="text"
+                                        className={inputClass}
+                                        placeholder="/pdf/statement.pdf"
+                                        disabled={!!file}
+                                        {...register('pdf_url', { deps: ['description'] })}
+                                        {...errorProps('pdf-url', errors.pdf_url?.message)}
+                                    />
+                                    <FieldError id="pdf-url" message={errors.pdf_url?.message} />
+                                </div>
+                            </Fold>
+                        )}
+                    </>
+                ) : editor}
             </div>
-
-            {(pdf || more) && (
-                <Fold title={tSteps('pdfFold')} set={pdfUrl ? tSteps('pdfSet') : tSteps('pdfNone')}>
-                    {pdf}
-                    {staff && (
-                        <div>
-                            <label htmlFor="pdf-url" className={labelClass}>{t('pdfUrlLabel')}</label>
-                            <input
-                                id="pdf-url"
-                                type="text"
-                                className={inputClass}
-                                placeholder="statement.pdf"
-                                {...register('pdf_url', { deps: ['description'] })}
-                                {...errorProps('pdf-url', errors.pdf_url?.message)}
-                            />
-                            <FieldError id="pdf-url" message={errors.pdf_url?.message} />
-                        </div>
-                    )}
-                </Fold>
-            )}
 
             {more && (
                 <Fold title={tSteps('sharingFold')} set={summary || undefined}>

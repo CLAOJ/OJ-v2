@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { problemSolutionsApi, type ProblemSolutions } from '@/lib/problemSolutions';
-import { problemChanged } from '@/hooks/useProblemSolutions';
+import { problemChanged } from '@/components/admin/problem-steps/useProblemSolutions';
 import { NextStep } from '@/components/admin/problem-steps/PartBar';
 import type { AdminProblemDetail } from '@/types';
 

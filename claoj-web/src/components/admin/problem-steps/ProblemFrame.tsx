@@ -4,14 +4,15 @@ import { useRef, useState, type ComponentProps } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { ArrowLeft, BookOpen, Copy, ExternalLink, GitCompare, Languages, MessageSquare } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link, useRouter } from '@/navigation';
+import { adminProblemDataApi } from '@/lib/adminApi';
 import { hasPerm } from '@/lib/permissions';
 import { firstPart, isPart, partsOf, type Part } from '@/lib/problemSteps';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { RowMenu } from '@/components/ui/RowMenu';
 import type { AdminProblemDetail } from '@/types';
 import { CloneProblemModal } from '../CloneProblemModal';
-import { PdfTab } from '../problem-data';
 import ProblemForm, { type ProblemFormActions } from '../ProblemForm';
 import { NextStep, PartBar } from './PartBar';
 import { PackageNotes } from './PackageNotes';
@@ -24,6 +25,7 @@ export function ProblemFrame({ problem, ...form }: { problem: AdminProblemDetail
     const t = useTranslations('Admin');
     const router = useRouter();
     const { user } = useAuth();
+    const queryClient = useQueryClient();
     const code = problem.code;
     const parts = partsOf(problem);
 
@@ -98,7 +100,11 @@ export function ProblemFrame({ problem, ...form }: { problem: AdminProblemDetail
                 isPublic={problem.is_public}
                 draftOnly={problem.draft_only}
                 organizationOnly={problem.organization_only}
-                pdf={<PdfTab code={code} pdfUrl={problem.pdf_url} />}
+                onPdf={async file => {
+                    const { pdf_url } = (await adminProblemDataApi.uploadPdf(code, file)).data;
+                    void queryClient.invalidateQueries({ queryKey: ['admin-problem-detail', code] });
+                    return pdf_url;
+                }}
                 pdfUrl={problem.pdf_url}
             >
                 {opened.includes('tests') && (

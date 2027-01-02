@@ -5,7 +5,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { AlertTriangle, Check, Loader2, Pencil, Play, Plus, Trash2 } from 'lucide-react';
-import { solutionsKey, useProblemSolutions, useSolutionRefusal } from '@/hooks/useProblemSolutions';
+import { solutionsKey, useProblemSolutions, useSolutionRefusal } from '@/components/admin/problem-steps/useProblemSolutions';
 import type { Part } from '@/lib/problemSteps';
 import { MAX_CHECKS, problemSolutionsApi, seconds, type ProblemSolution, type ProblemSolutions } from '@/lib/problemSolutions';
 import { useConfirm } from '@/components/providers/ConfirmProvider';

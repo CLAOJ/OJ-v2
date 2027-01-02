@@ -8,8 +8,18 @@ import { cn } from '@/lib/utils';
 
 const KINDS = ['.zip', '.in', '.inp', '.out', '.ans'];
 
-/** Takes the files of tests, picked or dropped. */
-export function DropZone({ onFiles, disabled }: { onFiles: (files: File[]) => void; disabled?: boolean }) {
+/** Takes files, picked or dropped: those of tests, unless `kinds` says otherwise. */
+export function DropZone({ onFiles, disabled, kinds = KINDS, single, hint, id, describedBy }: {
+    onFiles: (files: File[]) => void;
+    disabled?: boolean;
+    /** The endings of file names. */
+    kinds?: string[];
+    single?: boolean;
+    hint?: string;
+    id?: string;
+    /** The id of an error. */
+    describedBy?: string;
+}) {
     const t = useTranslations('Admin.problemData');
     const [over, setOver] = useState(false);
 
@@ -27,9 +37,9 @@ export function DropZone({ onFiles, disabled }: { onFiles: (files: File[]) => vo
     const take = (list: FileList | null) => {
         const files = Array.from(list ?? []);
         if (disabled || files.length === 0) return;
-        const other = files.find(f => !KINDS.some(kind => f.name.toLowerCase().endsWith(kind)));
+        const other = files.find(f => !kinds.some(kind => f.name.toLowerCase().endsWith(kind)));
         if (other) {
-            toast.error(t('dropKinds', { name: other.name, kinds: KINDS.join(', ') }));
+            toast.error(t('dropKinds', { name: other.name, kinds: kinds.join(', ') }));
             return;
         }
         onFiles(files);
@@ -53,8 +63,11 @@ export function DropZone({ onFiles, disabled }: { onFiles: (files: File[]) => vo
         >
             <input
                 type="file"
-                multiple
-                accept={KINDS.join(',')}
+                id={id}
+                aria-invalid={!!describedBy}
+                aria-describedby={describedBy}
+                multiple={!single}
+                accept={kinds.join(',')}
                 disabled={disabled}
                 onChange={(e) => {
                     take(e.target.files);
@@ -63,8 +76,8 @@ export function DropZone({ onFiles, disabled }: { onFiles: (files: File[]) => vo
                 className="sr-only"
             />
             <Upload size={48} aria-hidden className={over ? 'text-primary' : 'text-muted-foreground'} />
-            <span className="text-sm text-muted-foreground">{t(over ? 'dropNow' : 'dragDropHint')}</span>
-            <span className="text-xs text-muted-foreground">{KINDS.join(', ')}</span>
+            <span className="text-sm text-muted-foreground">{over ? t('dropNow') : hint ?? t('dragDropHint')}</span>
+            <span className="text-xs text-muted-foreground">{kinds.join(', ')}</span>
         </label>
     );
 }

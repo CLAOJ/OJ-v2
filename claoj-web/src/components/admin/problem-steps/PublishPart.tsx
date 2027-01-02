@@ -9,7 +9,7 @@ import { adminProblemApi } from '@/lib/adminApi';
 import { examplesOf, problemCheckApi } from '@/lib/problemCheck';
 import { PART_OF, type Part } from '@/lib/problemSteps';
 import { problemRefusal } from '@/lib/problemRefusal';
-import { useProblemSolutions } from '@/hooks/useProblemSolutions';
+import { useProblemSolutions } from '@/components/admin/problem-steps/useProblemSolutions';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
 import type { AdminProblemDetail } from '@/types';
 import { PartHead } from './Fold';
