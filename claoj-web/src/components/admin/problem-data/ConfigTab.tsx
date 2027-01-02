@@ -69,7 +69,10 @@ function GradingForm({ code, data, organizationOnly, onSaved }: ConfigTabProps &
     // The options of each type that was open, so that going back to it brings them back.
     const [checkerTexts, setCheckerTexts] = useState<Record<string, string>>({ [savedChecker]: savedCheckerArgs });
     const checkerArgs = checkerTexts[checker] ?? '';
-    const setCheckerArgs = (text: string) => setCheckerTexts(all => ({ ...all, [checker]: text }));
+    const setCheckerArgs = (text: string) => {
+        setCheckerTexts(all => ({ ...all, [checker]: text }));
+        setOptionWrong(false);
+    };
     const pickChecker = (next: string) => {
         setCheckerTexts(all => next in all ? all : { ...all, [next]: carryOver(all[checker] ?? '', next) });
         setChecker(next);
@@ -79,6 +82,8 @@ function GradingForm({ code, data, organizationOnly, onSaved }: ConfigTabProps &
     const [graderArgs, setGraderArgs] = useState(savedGraderArgs);
     const [files, setFiles] = useState<Record<string, File | null>>({});
     const [optionWrong, setOptionWrong] = useState(false);
+    /** The options before a file changed them, to go back to without it. */
+    const [adjusted, setAdjusted] = useState<Partial<Record<GradingFile, { from: string; to: string }>>>({});
     const [changedTo, setChangedTo] = useState<Record<string, string>>({});
     const [attempted, setAttempted] = useState(false);
 
@@ -104,19 +109,24 @@ function GradingForm({ code, data, organizationOnly, onSaved }: ConfigTabProps &
         setFiles(f => ({ ...f, [key]: file }));
         setChangedTo(c => ({ ...c, [key]: '' }));
         const interactor = key === 'custom_grader' && grader === 'interactive';
-        if (!file || (key !== 'custom_checker' && !interactor)) return;
+        if (key !== 'custom_checker' && !interactor) return;
+        const current = interactor ? graderArgs : checkerArgs;
+        const was = adjusted[key];
+        const text = was?.to === current ? was.from : current;
+        const put = (to: string) => {
+            if (to !== current) (interactor ? setGraderArgs : setCheckerArgs)(to);
+            setAdjusted(all => ({ ...all, [key]: to === text ? undefined : { from: text, to } }));
+        };
+        if (!file) return put(text);
         if (!interactor && extensionOf(file.name) === '.py') {
             // The judge hands every option to the Python function, which knows neither.
-            setCheckerArgs(['lang', 'type'].reduce((text, name) => setOption(text, name, undefined, savedCheckerArgs), checkerArgs));
-            return;
+            return put(['lang', 'type'].reduce((args, name) => setOption(args, name, undefined, savedCheckerArgs), text));
         }
-        const text = interactor ? graderArgs : checkerArgs;
         const args = parseArgs(text);
         const fitting = languagesFor(file.name, options.languages, interactor);
         const now = args?.lang ?? 'CPP17';
-        if (!args || !fitting.length || fitting.some(l => l.key === now)) return;
-        const next = setOption(text, 'lang', fitting[0].key, interactor ? savedGraderArgs : savedCheckerArgs, 'CPP17');
-        if (interactor) setGraderArgs(next); else setCheckerArgs(next);
+        if (!args || !fitting.length || fitting.some(l => l.key === now)) return put(text);
+        put(setOption(text, 'lang', fitting[0].key, interactor ? savedGraderArgs : savedCheckerArgs, 'CPP17'));
         setChangedTo(c => ({ ...c, [key]: fitting[0].name }));
     };
 

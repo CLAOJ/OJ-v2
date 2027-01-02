@@ -15,6 +15,8 @@ export interface WithoutPdf {
     code: string;
     file: File;
     why: string;
+    /** It is there now, and the next page opens. */
+    sent?: boolean;
 }
 
 /**
@@ -26,7 +28,7 @@ export function useCreateProblem(create: (data: AdminProblemCreateRequest) => Pr
     const tForm = useTranslations('Admin.problemForm');
     const router = useRouter();
     const [left, setLeft] = useState<WithoutPdf | null>(null);
-    useLeaveGuard(!!left, t('problemForm.pdf.leave'));
+    useLeaveGuard(!!left && !left.sent, t('problemForm.pdf.leave'));
 
     const goOn = (code: string) => {
         toast.success(t('problems.createdNext'));
@@ -39,7 +41,7 @@ export function useCreateProblem(create: (data: AdminProblemCreateRequest) => Pr
             setLeft({ code, file, why: problemRefusal(error, tForm, tForm('pdf.notSent')).message });
             return;
         }
-        setLeft(null);
+        setLeft(was => was && { ...was, sent: true });
         goOn(code);
     };
     const made = useMutation({
@@ -56,6 +58,6 @@ export function useCreateProblem(create: (data: AdminProblemCreateRequest) => Pr
         isPending: made.isPending,
         left,
         again: () => { if (left) again.mutate(left); },
-        sending: again.isPending,
+        sending: again.isPending || !!left?.sent,
     };
 }

@@ -81,13 +81,13 @@ export function ProgramFields({ id, file, options, interactor, text, saved, onTe
 export function OptionField({ checker, text, saved, onText, onWrong }: ArgsProps & { checker: string; onWrong: (wrong: boolean) => void }) {
     const t = useTranslations('Admin.problemData');
     const { args, valid } = useArgs(text);
-    const [typed, setTyped] = useState<string | null>(null);
+    const [typed, setTyped] = useState<{ value: string; text: string } | null>(null);
     const [name, standard] = Object.entries(FIELDS[checker] ?? {})[0] ?? [];
     if (!name || checker === 'bridged') return null;
     const set = (value: unknown) => onText(setOption(text, name, value, saved, standard));
 
     if (name === 'precision') {
-        const shown = typed ?? String(args.precision ?? '');
+        const shown = typed?.text === text ? typed.value : String(args.precision ?? '');
         const wrong = shown !== '' && !(/^\d{1,2}$/.test(shown) && Number(shown) <= MAX_PRECISION);
         const message = wrong ? t('precisionWrong', { max: MAX_PRECISION }) : undefined;
         return (
@@ -98,7 +98,7 @@ export function OptionField({ checker, text, saved, onText, onWrong }: ArgsProps
                     onChange={e => {
                         const next = e.target.value.trim();
                         const ok = next === '' || (/^\d{1,2}$/.test(next) && Number(next) <= MAX_PRECISION);
-                        setTyped(ok ? null : next);
+                        setTyped(ok ? null : { value: next, text });
                         onWrong(!ok);
                         if (ok) set(next === '' ? undefined : Number(next));
                     }} />

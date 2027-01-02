@@ -72,7 +72,8 @@ export default function PdfStatementViewer({ code, path = `/problem/${code}/pdf`
 
     // Measure container width so pages fit; re-measure on window resize.
     useEffect(() => {
-        const measure = () => setWidth(containerRef.current?.clientWidth ?? 0);
+        // 0 while it is hidden.
+        const measure = () => setWidth(was => containerRef.current?.clientWidth || was);
         measure();
         window.addEventListener('resize', measure);
         return () => window.removeEventListener('resize', measure);

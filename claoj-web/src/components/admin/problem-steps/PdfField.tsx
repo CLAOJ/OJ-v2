@@ -16,7 +16,9 @@ const MAX_PDF_MB = 20;
 const buttonClass = 'inline-flex min-h-10 max-sm:min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm font-medium hover:bg-muted focus-within:ring-2 focus-within:ring-ring';
 
 /** The PDF of a statement: the stored one or one that was chosen, which goes with the rest of the form. */
-export function PdfField({ code, stored, file, onFile, error }: {
+export function PdfField({ shown, code, stored, file, onFile, error }: {
+    /** The stored one is read only then. */
+    shown: boolean;
     /** Of the stored problem; a new one has none. */
     code?: string;
     stored?: string;
@@ -69,7 +71,7 @@ export function PdfField({ code, stored, file, onFile, error }: {
             )}
             <FieldError id="problem-pdf" message={message} />
             {file ? <PdfStatementViewer key="new" code="" file={file} onPages={count => setPages({ file, count })} />
-                : stored && code ? <PdfStatementViewer key={stored} code={code} /> : null}
+                : stored && code && shown ? <PdfStatementViewer key={stored} code={code} /> : null}
         </div>
     );
 }

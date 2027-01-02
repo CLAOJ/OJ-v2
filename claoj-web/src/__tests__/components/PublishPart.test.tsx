@@ -19,7 +19,8 @@ const nothing: ProblemCheck = { missing: [], remarks: [], checked: ['sample', 'p
 let client: QueryClient;
 // Until nothing is on its way, however busy the computer is.
 const settle = () => act(async () => {
-    do await new Promise(r => setTimeout(r, 5)); while (client.isFetching() || client.isMutating());
+    do await new Promise(done => setTimeout(done, 5)); while (client.isFetching() || client.isMutating());
+    await new Promise(done => setTimeout(done, 5)); // the last answer reaches the page in a tick of its own
 });
 
 async function show(check: Partial<ProblemCheck> = {}, more: Partial<AdminProblemDetail> = {}, dirty = false) {

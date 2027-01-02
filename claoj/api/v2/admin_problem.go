@@ -539,7 +539,8 @@ func AdminProblemUpdate(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, atField(apiClientError(err), err))
 		return
 	}
-	if input.PdfURL != nil && *input.PdfURL != cur.PdfURL {
+	// An address that staff typed may be wrong: the file stays for a way back.
+	if input.PdfURL != nil && *input.PdfURL == "" {
 		jobs.DropOldPDF(cur.ID, cur.Code, cur.PdfURL)
 	}
 

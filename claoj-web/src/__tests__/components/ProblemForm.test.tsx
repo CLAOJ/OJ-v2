@@ -285,6 +285,20 @@ describe('the PDF of a stored problem', () => {
         expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ description: 'typed', pdf_url: '' }), expect.objectContaining({ pdf_url: 'old.pdf' }));
     });
 
+    it('that somebody else stored is not taken away', async () => {
+        const client = new QueryClient();
+        const onSubmit = jest.fn(async () => {});
+        const form = (pdfUrl: string) => <QueryClientProvider client={client}><ProblemForm initialData={{ ...withPdf, pdf_url: '', description: 'd' }} pdfUrl={pdfUrl} onSubmit={onSubmit} /></QueryClientProvider>;
+        const view = render(form(''));
+        await screen.findByLabelText('C++17');
+        view.rerender(form('theirs.pdf'));
+        expect(screen.getByRole('button', { name: 'save' })).toBeDisabled();
+        expect(screen.getByRole('radio', { name: 'pdf.pdf' })).toBeChecked();
+        fireEvent.change(name(), { target: { value: 'B' } });
+        await submit();
+        expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ pdf_url: 'theirs.pdf' }), expect.objectContaining({ pdf_url: 'theirs.pdf' }));
+    });
+
     it('comes back with undo', async () => {
         await open();
         await choose(pdf());

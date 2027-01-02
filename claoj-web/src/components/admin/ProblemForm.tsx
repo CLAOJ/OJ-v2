@@ -200,7 +200,9 @@ export default function ProblemForm({
         setSaved(was => ({ ...was, allowed_lang_ids }));
     }, [languages, setValue]);
 
-    const [kind, setKind] = useState<StatementKind>(saved.pdf_url ? 'pdf' : 'text');
+    // Until somebody picks one it follows what is stored, which others may change.
+    const [picked, setPicked] = useState<StatementKind | null>(null);
+    const kind = picked ?? (saved.pdf_url ? 'pdf' : 'text');
     const [file, setFile] = useState<File | null>(null);
     const [sending, setSending] = useState(false);
     const busy = isLoading || sending;
@@ -266,6 +268,7 @@ export default function ProblemForm({
             return false;
         }
         setSaved(data);
+        setPicked(null);
         setValue('pdf_url', data.pdf_url);
         if (data.code !== saved.code) { // the page moves to the new address
             if (publishing) toast.info(tSteps('movedNotPublished'));
@@ -289,7 +292,7 @@ export default function ProblemForm({
         reset({ ...saved, memory_limit: saved.memory_limit / 1024 });
         setOpened(n => n + 1);
         setFile(null);
-        setKind(saved.pdf_url ? 'pdf' : 'text');
+        setPicked(null);
     };
     const [opened, setOpened] = useState(0); // the editor of the statement splits its text only once
 
@@ -346,6 +349,10 @@ export default function ProblemForm({
         return () => window.removeEventListener('keydown', onKey);
     }, [part, busy]);
 
+    // The stored PDF is large: it is read once its part is opened.
+    const statementOpen = !part || part === 'statement';
+    const [seen, setSeen] = useState(statementOpen);
+    if (statementOpen && !seen) setSeen(true);
     const ofForm = !part || part === 'statement' || part === 'settings' || part === 'publish';
     const head = (which: Part) => part === which && editing && <PartHead title={tSteps(`parts.${which}`)} purpose={tSteps(`purpose.${which}`)} />;
     return (
@@ -359,7 +366,7 @@ export default function ProblemForm({
             )}
             {children}
             <form id="problem-form" ref={formRef} noValidate onSubmit={handleSubmit(async values => { await submit(values); }, refused)}>
-                <div hidden={!!part && part !== 'statement'} className="space-y-4">
+                <div hidden={!statementOpen} className="space-y-4">
                     {head('statement')}
                     <StatementFields
                         key={opened}
@@ -369,7 +376,8 @@ export default function ProblemForm({
                         codeFixed={draftOnly}
                         mayChoose={canUploadPdf}
                         kind={kind}
-                        onKind={setKind}
+                        onKind={setPicked}
+                        shown={seen}
                         file={file}
                         onFile={setFile}
                         savedPdf={!!saved.pdf_url}

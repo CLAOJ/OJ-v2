@@ -20,7 +20,7 @@ const TIME_PRESETS = [0.25, 0.5, 1, 2];
 interface Named { id: number; full_name: string }
 
 /** How hard the problem is, and what it is judged with. */
-export function SettingsFields({ form, saved, groups = [], types = [], languages = [], licenses = [], initialAuthors, draftOnly, ownLimits }: {
+export function SettingsFields({ form, saved, groups, types = [], languages = [], licenses = [], initialAuthors, draftOnly, ownLimits }: {
     form: UseFormReturn<ProblemFormData>;
     /** The stored values, memory in MB: one from before today's limits is fine until it is changed. */
     saved: ProblemFormData;
@@ -51,12 +51,12 @@ export function SettingsFields({ form, saved, groups = [], types = [], languages
                             {/* Empty = the API puts the problem in the default group (Luyện tập). */}
                             <Select
                                 id="problem-group"
-                                busy={groups.length === 0 ? tCommon('loading') : undefined}
+                                busy={groups ? undefined : tCommon('loading')}
                                 value={watch('group_id') || ''}
                                 onChange={e => setValue('group_id', e.target.value ? Number(e.target.value) : undefined)}
                             >
                                 <option value="">{tProblems('selectGroupPlaceholder')}</option>
-                                {groups.map(g => <option key={g.id} value={g.id}>{g.full_name}</option>)}
+                                {groups?.map(g => <option key={g.id} value={g.id}>{g.full_name}</option>)}
                             </Select>
                         </div>
                     )}

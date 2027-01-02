@@ -19,7 +19,6 @@ jest.mock('@/lib/adminApi', () => ({ adminProblemApi: { update: jest.fn(async ()
 jest.mock('@/lib/publicSearch', () => ({ fetchPublicLicenses: jest.fn(async () => ({ data: [] })) }));
 jest.mock('@/components/ui/MathRenderer', () => ({ __esModule: true, default: () => null }));
 jest.mock('@/components/admin/CloneProblemModal', () => ({ CloneProblemModal: () => null }));
-jest.mock('@/components/admin/problem-data', () => ({ PdfTab: () => null }));
 jest.mock('@/components/admin/problem-steps/TestsPart', () => ({ TestsPart: () => <input aria-label="a test being typed" /> }));
 jest.mock('@/components/providers/AuthProvider', () => ({ useAuth: () => ({ user: { permissions: [] } }) }));
 const mockConfirm = jest.fn(async () => true);

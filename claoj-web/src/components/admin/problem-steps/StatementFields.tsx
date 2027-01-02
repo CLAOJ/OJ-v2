@@ -13,13 +13,15 @@ import { PdfField } from './PdfField';
 export type StatementKind = 'text' | 'pdf';
 
 /** What the solver reads. */
-export function StatementFields({ form, editing, savedCode, codeFixed, mayChoose, kind, onKind, file, onFile, savedPdf, markdownOnly, staff, more, onNameTyped, onCodeTyped }: {
+export function StatementFields({ form, editing, savedCode, codeFixed, mayChoose, shown, kind, onKind, file, onFile, savedPdf, markdownOnly, staff, more, onNameTyped, onCodeTyped }: {
     form: UseFormReturn<ProblemFormData>;
     editing: boolean;
     savedCode?: string;
     codeFixed?: boolean;
     /** The statement may be a PDF. */
     mayChoose?: boolean;
+    /** Its part was opened. */
+    shown: boolean;
     kind: StatementKind;
     onKind: (kind: StatementKind) => void;
     /** A PDF that was chosen and is not stored yet. */
@@ -111,7 +113,7 @@ export function StatementFields({ form, editing, savedCode, codeFixed, mayChoose
 
                 {kind === 'pdf' ? (
                     <>
-                        <PdfField code={savedCode} stored={pdfUrl} file={file} onFile={onFile} error={errors.description?.message} />
+                        <PdfField shown={shown} code={savedCode} stored={pdfUrl} file={file} onFile={onFile} error={errors.description?.message} />
                         <Fold title={t('pdf.textFold')} set={watch('description').trim() ? t('pdf.textThere') : undefined}>
                             <p className="text-sm text-muted-foreground">{t('pdf.textHint')}</p>
                             {editor}

@@ -114,6 +114,18 @@ it('lets the language follow the file, and says so', async () => {
     expect((await sent()).checker_args).toBe('');
 });
 
+it('goes back to the options of the stored program when the choice of a file is taken back', () => {
+    open({ checker: 'bridged', checker_args: '{"lang":"CPP20","type":"testlib"}', custom_checker: 'a/c.cpp' });
+    const none = () => fireEvent.change(document.querySelector('#config-file-custom_checker')!, { target: { files: [] } });
+    for (const names of [['new.py'], ['new.pas'], ['new.py', 'new.pas', 'new.py']]) {
+        names.forEach(choose);
+        expect(json()).not.toHaveValue('{"lang":"CPP20","type":"testlib"}');
+        none();
+        expect(json()).toHaveValue('{"lang":"CPP20","type":"testlib"}');
+        expect(save()).toBeDisabled();
+    }
+});
+
 it('marks options that are not valid and keeps the last fields', () => {
     open({ checker: 'bridged', checker_args: '{"lang":"CPP20"}', custom_checker: 'a/c.cpp' });
     fireEvent.change(json(), { target: { value: '{"lang":' } });
@@ -135,6 +147,9 @@ it('takes the precision from 0 to 18 and carries it to the next type', async () 
     pick('precisionLabel', '19');
     expect(screen.getByRole('alert')).toHaveTextContent('precisionWrong 18');
     expect(save()).toBeDisabled();
+    fireEvent.change(json(), { target: { value: '{"precision":5}' } });
+    expect(screen.getByLabelText('precisionLabel')).toHaveValue('5');
+    expect(save()).toBeEnabled();
     pick('precisionLabel', '4');
     pick('checkerTypeLabel', 'floatsabs');
     expect(screen.getByLabelText('precisionLabel')).toHaveValue('4');
