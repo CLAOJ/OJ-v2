@@ -3604,7 +3604,8 @@
       "checkers": {
         "standard": "Standard",
         "testlib": "testlib checker from the package",
-        "interactive": "testlib interactor from the package"
+        "interactive": "testlib interactor from the package",
+        "interactive_testlib": "testlib interactor and checker from the package"
       },
       "statements": {
         "pdf": "PDF, {language, select, english {English} vietnamese {Vietnamese} russian {Russian} other {{language}}}",
@@ -3615,8 +3616,6 @@
       "subtaskPoints": "Points",
       "needs": "Needs subtasks",
       "warnings": "Check these",
-      "statementLatex": "The package has no PDF statement. Its LaTeX statement is converted to Markdown and becomes the description. Pictures are not copied. Check the description before you publish the problem.",
-      "statementNone": "The package has no PDF or LaTeX statement. The description stays empty, so write it before you publish the problem.",
       "code": "Problem code",
       "codeHint": "1 to 28 letters, digits or _.",
       "name": "Problem name",
@@ -3642,18 +3641,15 @@
         "too_big_size": "The package is larger than {max} MB when unpacked, which is the limit.",
         "missing_file": "The {what, select, interactor {interactor} other {checker}} {file} is not in the package. Download the full package from Polygon, which holds every test file.",
         "interactor_not_cpp": "The interactor {file} is not C++. CLAOJ needs a C++ testlib interactor.",
-        "checker_by_hand": "The checker {file} is not a C++ testlib checker, so the standard checker is used. Set the right checker by hand on the problem data page.",
-        "interactor_and_checker": "The package has an interactor and a checker. On CLAOJ the interactor alone decides the verdict.",
-        "file_io": "The problem uses files (input: {input}, output: {output}). On CLAOJ a solution uses standard input and output.",
+        "checker_by_hand": "The checker {file} is not a C++ testlib checker, so the standard one is used. Set a fitting checker in the Tests part.",
         "extra_testset": "The testset {name} is not imported.",
-        "compiled_with": "Solutions are compiled together with {file}. Set up a signature grader by hand on the problem data page.",
+        "compiled_with": "Solutions have to be compiled with {file}. Set up a signature grader by hand in the Tests part.",
         "zero_points": "Tests worth 0 points, left out: {tests}.",
         "empty_group": "The group {group} has no tests and is left out.",
         "no_policy": "The group {group} has no points policy in the package, so it is all-or-nothing.",
         "points_differ": "The group {group} is worth {points} points, but its tests add up to {tests}. {used, select, tests {The points of the tests are used.} other {The points of the group are used.}}",
         "needs_left_out": "The group {group} needs the group {needs}, which is worth nothing or has no tests, so that dependency is dropped.",
         "needs_full": "The package has no files for these scored tests: {tests}. Download the full package from Polygon, which holds every test file.",
-        "not_whole": "{kind, select, test {Test {name}} other {The group {name}}} is worth {points} points, and CLAOJ needs whole points. Change it on Polygon and build the package again.",
         "groups_without_points": "There are no points to score in the package. Set the points on Polygon and build the package again.",
         "each_test_without_points": "The group {group} is worth {points} points and gives points for each test, but no test has any. Give every test points on Polygon and build the package again.",
         "unknown_policy": "The group {group} has the unknown points policy {policy}. Use complete-group or each-test on Polygon and build the package again.",
@@ -3665,11 +3661,31 @@
         "files_exist": "This code already has files or comments. A deleted problem left them, or an import with this code is still running. Choose another code.",
         "bad_code": "The code needs 1 to 28 letters, digits or _.",
         "no_language": "Choose at least one language that still exists on the site.",
-        "bad_limits": "The limits in the package cannot be used. CLAOJ needs 0.001 to 60 seconds and at least 1 MB of memory.",
+        "bad_limits": "The limits cannot be used. CLAOJ needs 0.001 to 60 seconds and at least 1 MB of memory.",
         "bad_options": "Some values cannot be used. Check that the name is not too long, the score is above 0 and the group still exists.",
-        "solution_left_out": "{why, select, none {The package has no main solution, so the problem has no sample code yet.} language {The main solution ({type}) is in a language that the problem does not allow. Add a sample code by hand.} other {The main solution is empty, too long or not text. Add a sample code by hand.}}"
+        "solution_left_out": "{why, select, none {The package has no main solution, so the problem has no sample code yet.} language {The main solution ({type}) is in a language that the problem does not allow. Add a sample code by hand.} other {The main solution is empty, too long or not text. Add a sample code by hand.}}",
+        "checker_not_run": "The checker {file} is not a C++ testlib checker and does not run. The interactor alone decides the verdict.",
+        "missing_header": "{program} needs {file}, which is not in the package. Add it to the resource files on Polygon and build the package again.",
+        "header_maybe_missing": "{program} may need {file}, which the package does not hold. Judge a solution before you publish the problem.",
+        "bad_io_name": "The input or output file name {file} cannot be used. Use two different names without a folder on Polygon and build the package again.",
+        "io_with_interactor": "The package names files for input and output. An interactive problem always uses standard input and output, so the names are left out.",
+        "testsets_unnamed": "The package has several testsets ({names}) and none is called tests. Name the one to use tests on Polygon and build the package again.",
+        "points_shared": "The package has groups of tests and no points, so each group is worth {points} points.",
+        "split_group": "The group {group} gives points per test and is tied to another group by a dependency, so each of its tests is a subtask.",
+        "checker_points": "The package has no points and its checker gives points itself. If it gives more than a test is worth, the submission ends in an internal error. Judge a solution before you publish the problem.",
+        "statement_latex": "The package has no PDF statement. Its LaTeX statement is converted to Markdown and becomes the description. Check it before you publish the problem.",
+        "statement_none": "The package has no PDF or LaTeX statement. The description stays empty, so write it before you publish the problem.",
+        "pictures_left_out": "These pictures of the statement are missing or cannot be shown here: {files}. Add them as PNG, JPEG, GIF or WebP of at most 2 MB."
       },
-      "seconds": "{seconds} s"
+      "seconds": "{seconds} s",
+      "limitRefused": "The site does not take this limit. Enter another one below.",
+      "singleTests": "{count, plural, one {# test} other {# tests}} outside subtasks:",
+      "singleEach": "{each} points each, {points} in all.",
+      "singleTotal": "{points} points in all.",
+      "scoring": "Scoring",
+      "scoringHint": "The package has neither points nor groups of tests, so each test is worth 1 point.",
+      "scoringPartial": "Partial: every test that passes gives its points",
+      "scoringWhole": "All tests have to pass for any points"
     },
     "problemData": {
       "removeGradingFile": "Delete {name}? If grading uses it, the problem goes back to the standard checker or grader.",
@@ -3696,8 +3712,8 @@
       "dragDropHint": "Click to select files or drag and drop",
       "uploadingFilesMsg": "Uploading files...",
       "subtaskPointsLabel": "Subtask points (optional)",
-      "subtaskPointsHint": "Set it to add the files as one subtask worth these points. Leave it empty to replace all test cases.",
-      "subtaskStart": "Subtask · {points} points",
+      "subtaskPointsHint": "Enter points above 0 (decimals such as 2.5 are fine) to add the files as one subtask. Leave it empty to replace all test cases.",
+      "subtaskStart": "Subtask {number} · {points} points",
       "subtaskEnd": "End of subtask",
       "uploading": "Uploading test data",
       "uploadSucceeded": "Test data uploaded",
@@ -3816,7 +3832,8 @@
         "tests_changed": "The tests were changed somewhere else. Press \"Discard\" to load them again, then reorder.",
         "subtask_order": "In this order a test would enter or leave a subtask, or a subtask would fall apart. Move it back and save again."
       },
-      "testCasesTab": "Tests ({count})"
+      "testCasesTab": "Tests ({count})",
+      "testPoints": "{points} pts"
     },
     "submissions": {
       "title": "Submissions",

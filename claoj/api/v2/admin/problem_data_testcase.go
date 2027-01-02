@@ -179,7 +179,13 @@ func AdminProblemDataDeleteAllTestCases(c *gin.Context) {
 	// Without rows nothing was deleted: the judges may have tests of the old site.
 	resp := passOn(problem, len(testCases) > 0)
 	resp["message"] = "test cases deleted"
-	resp["deleted"] = len(testCases)
+	deleted := 0
+	for _, tc := range testCases {
+		if tc.Type != "S" && tc.Type != "E" {
+			deleted++
+		}
+	}
+	resp["deleted"] = deleted
 	c.JSON(http.StatusOK, resp)
 }
 

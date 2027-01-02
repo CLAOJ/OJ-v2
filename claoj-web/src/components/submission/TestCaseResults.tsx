@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { ChevronDown, ChevronUp, AlertCircle, CheckCircle, XCircle, Clock, HardDrive } from 'lucide-react';
-import { cn, getStatusColor, formatPts } from '@/lib/utils';
+import { cn, getStatusColor, formatTestPts } from '@/lib/utils';
 import { statusKey } from '@/lib/submissionStatus';
 
 interface TestCase {
@@ -104,9 +104,9 @@ function TestCaseRow({ tc, isExpanded, onToggle, t }: { tc: TestCase; isExpanded
                     {tc.points !== null && tc.total !== null ? (
                         <span className="font-mono font-medium">
                             <span className={tc.points > 0 ? "text-emerald-500" : "text-destructive"}>
-                                {formatPts(tc.points)}
+                                {formatTestPts(tc.points)}
                             </span>
-                            <span className="text-muted-foreground"><span className="hidden sm:inline"> / </span><span className="sm:hidden">/</span>{tc.total}</span>
+                            <span className="text-muted-foreground"><span className="hidden sm:inline"> / </span><span className="sm:hidden">/</span>{formatTestPts(tc.total)}</span>
                         </span>
                     ) : (
                         <span className="font-mono text-muted-foreground">-</span>

@@ -46,3 +46,12 @@ export function move<T>(list: T[], from: number, to: number): T[] {
     next.splice(Math.min(Math.max(to, 0), list.length - 1), 0, item);
     return next;
 }
+
+/** The rows that are tests, without those around subtasks. */
+export const onlyTests = <T extends TestRow>(rows: T[]): T[] => rows.filter(row => row.type !== 'S' && row.type !== 'E');
+
+/** The number people know each test and each subtask by, from 1, by the id of its row. End rows have none. */
+export function numbersOf(rows: TestRow[]): Map<number, number> {
+    let tests = 0, subtasks = 0;
+    return new Map(rows.filter(row => row.type !== 'E').map(row => [row.id, row.type === 'S' ? ++subtasks : ++tests]));
+}

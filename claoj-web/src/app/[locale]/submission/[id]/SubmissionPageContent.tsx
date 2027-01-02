@@ -40,7 +40,7 @@ import {
     GitCompare,
     Server
 } from 'lucide-react';
-import { cn, getStatusColor, getStatusVariant } from '@/lib/utils';
+import { cn, getStatusColor, getStatusVariant, formatTestPts } from '@/lib/utils';
 import { useRunningAttempt } from '@/lib/examAttempts';
 import { useLeaveFor, useLock } from '@/lib/examLock';
 import type { SeasonGreeting } from '@/lib/season';
@@ -422,7 +422,7 @@ export default function SubmissionPageContent({ params, initial, greeting = null
                                         {/* Problem points (1.5/1.5) as in v1; test-case point sums only when the API predates problem_points. */}
                                         {sub.points !== null && sub.problem_points != null
                                             ? `${+sub.points.toFixed(2)}/${+sub.problem_points.toFixed(2)}`
-                                            : `${+testScore.points.toFixed(2)}/${+testScore.maxPoints.toFixed(2)}`} {t('points')}
+                                            : `${formatTestPts(testScore.points)}/${formatTestPts(testScore.maxPoints)}`} {t('points')}
                                     </span>
                                 ) : (
                                     sub.case_total > 0 && (

@@ -7,8 +7,8 @@ import { AlertTriangle, Database, Upload, Trash2, FileText, Check, Loader2, Eye,
 import { useState, useCallback } from 'react';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/apiError';
-import { cn } from '@/lib/utils';
-import { toBlocks } from '@/lib/testOrder';
+import { cn, formatTestPts } from '@/lib/utils';
+import { numbersOf, onlyTests, toBlocks } from '@/lib/testOrder';
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { DropZone, FilesTab, ConfigTab, ReorderTests } from '@/components/admin/problem-data';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
@@ -182,7 +182,7 @@ export function TestsPart({ problem, canManageByHand }: { problem: AdminProblemD
     // Without tests nobody can submit: for a public problem that is worth a question of its own.
     const locks = problem.is_public && !problem.is_manually_managed;
     const handleDelete = useCallback(async (testCaseId: number, subtask?: number) => {
-        const left = (problemData?.test_cases ?? []).filter(tc => tc.type !== 'S' && tc.type !== 'E').length - (subtask ?? 1);
+        const left = onlyTests(problemData?.test_cases ?? []).length - (subtask ?? 1);
         const question = locks && left <= 0 ? t('problemSteps.lastTest') : subtask !== undefined ? t('problemData.deleteSubtaskConfirm', { count: subtask }) : t('problemData.deleteConfirm');
         if (await confirm(question, { variant: 'danger' })) {
             deleteMutation.mutate(testCaseId);
@@ -190,11 +190,11 @@ export function TestsPart({ problem, canManageByHand }: { problem: AdminProblemD
     }, [confirm, deleteMutation, locks, problemData?.test_cases, t]);
 
     const handleDeleteAll = useCallback(async () => {
-        const count = problemData?.test_cases?.length ?? 0;
+        const count = onlyTests(problemData?.test_cases ?? []).length;
         if (await confirm(t('problemData.deleteAllConfirm', { count }) + (locks ? ` ${t('problemSteps.lastTest')}` : ''), { variant: 'danger' })) {
             deleteAllMutation.mutate();
         }
-    }, [confirm, deleteAllMutation, locks, problemData?.test_cases?.length, t]);
+    }, [confirm, deleteAllMutation, locks, problemData?.test_cases, t]);
 
     const handleSingleUpload = useCallback(() => {
         if (!newTestCase.input && !newTestCase.output) {
@@ -215,8 +215,8 @@ export function TestsPart({ problem, canManageByHand }: { problem: AdminProblemD
         if (!subtaskPoints) {
             // Asked anew: somebody else may have added tests since.
             const now = await refetch();
-            const count = now.data?.test_cases?.length ?? 0;
-            const nothingToLose = now.isSuccess && count === 0 && problem.missing?.includes('tests');
+            const count = onlyTests(now.data?.test_cases ?? []).length;
+            const nothingToLose = now.isSuccess && !now.data.test_cases?.length && problem.missing?.includes('tests');
             if (!nothingToLose && !(await confirm(t('problemData.batchReplaceConfirm', { code, count }), { variant: 'danger' }))) {
                 return;
             }
@@ -261,6 +261,7 @@ export function TestsPart({ problem, canManageByHand }: { problem: AdminProblemD
     }
 
     const testCases = problemData?.test_cases || [];
+    const numbers = numbersOf(testCases);
     const judgeError = syncError || problemData?.judge_error;
 
     return (
@@ -358,7 +359,7 @@ export function TestsPart({ problem, canManageByHand }: { problem: AdminProblemD
                     <DialogHeader>
                         <DialogTitle>
                             {t('problemData.testCaseContentTitle', {
-                                order: selectedTestCase?.order ?? '',
+                                order: (selectedTestCase && numbers.get(selectedTestCase.id)) ?? '',
                                 type: viewingContent.type === 'input' ? t('problemData.inputLabel') : t('problemData.outputLabel')
                             })}
                         </DialogTitle>
@@ -372,7 +373,7 @@ export function TestsPart({ problem, canManageByHand }: { problem: AdminProblemD
                         <textarea
                             data-dialog-initial-focus
                             aria-label={t('problemData.testCaseContentTitle', {
-                                order: selectedTestCase?.order ?? '',
+                                order: (selectedTestCase && numbers.get(selectedTestCase.id)) ?? '',
                                 type: viewingContent.type === 'input' ? t('problemData.inputLabel') : t('problemData.outputLabel')
                             })}
                             readOnly={!!selectedTestCaseContent.truncated}
@@ -475,6 +476,7 @@ function TestCasesTab({
         const tests = subtaskOf.get(tc.id);
         return tests && (tc.type === 'S' || tests.length === 1) ? tests.length : undefined;
     };
+    const numbers = numbersOf(testCases);
     const blocks = toBlocks(testCases);
     const canReorder = !!blocks && (blocks.length > 1 || blocks.some(b => b.tests.length > 1));
     return (
@@ -537,7 +539,8 @@ function TestCasesTab({
                             <input
                                 id="subtask-points"
                                 type="number"
-                                min={1}
+                                min={0}
+                                step="any"
                                 value={subtaskPoints}
                                 onChange={(e) => setSubtaskPoints(e.target.value)}
                                 className="w-32 p-2 border rounded-lg text-base sm:text-sm bg-background"
@@ -558,7 +561,7 @@ function TestCasesTab({
             {/* Test Cases List */}
             <div className="border rounded-xl overflow-hidden">
                 <div className="bg-muted/30 px-4 py-2 border-b font-medium flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                    <span className="flex-1 max-sm:basis-full">{t('problemData.testCasesTab', { count: testCases.length })}</span>
+                    <span className="flex-1 max-sm:basis-full">{t('problemData.testCasesTab', { count: onlyTests(testCases).length })}</span>
                     {canReorder && !reorder.active && <button
                         type="button"
                         onClick={() => reorder.setActive(true)}
@@ -595,10 +598,9 @@ function TestCasesTab({
                         if (testCase.type === 'S' || testCase.type === 'E') {
                             return (
                                 <div key={testCase.id} className="flex items-center gap-3 max-sm:gap-2 h-9 max-sm:h-10 px-4 max-sm:px-2 text-xs font-medium bg-muted/40">
-                                    <span className="w-8 shrink-0 text-right tabular-nums text-muted-foreground">{testCase.order}</span>
                                     <span className="flex-1">
                                         {testCase.type === 'S'
-                                            ? t('problemData.subtaskStart', { points: testCase.points ?? 0 })
+                                            ? t('problemData.subtaskStart', { number: numbers.get(testCase.id) ?? '', points: formatTestPts(testCase.points) })
                                             : t('problemData.subtaskEnd')}
                                     </span>
                                     {/* The start row deletes the subtask; an end row has a button only when it is left over. */}
@@ -608,7 +610,7 @@ function TestCasesTab({
                                         disabled={isDeleting}
                                         className="p-1.5 max-sm:p-3 hover:bg-destructive/10 rounded transition-colors text-destructive disabled:opacity-50"
                                         title={t(testCase.type === 'S' ? 'problemData.deleteSubtask' : 'common.delete')}
-                                        aria-label={`${t(testCase.type === 'S' ? 'problemData.deleteSubtask' : 'common.delete')} ${testCase.order}`}
+                                        aria-label={`${t(testCase.type === 'S' ? 'problemData.deleteSubtask' : 'common.delete')} ${numbers.get(testCase.id) ?? ''}`.trim()}
                                     >
                                         <Trash2 size={16} />
                                     </button>}
@@ -617,10 +619,13 @@ function TestCasesTab({
                         }
                         return (
                         <div key={testCase.id} className={`flex items-center gap-3 max-sm:gap-2 h-10 px-4 max-sm:px-2 text-sm hover:bg-muted/30 transition-colors${subtaskOf.has(testCase.id) ? ' sm:pl-10' : ''}`}>
-                            <span className="w-8 shrink-0 text-right font-medium tabular-nums text-muted-foreground">{testCase.order}</span>
+                            <span className="w-8 shrink-0 text-right font-medium tabular-nums text-muted-foreground">{numbers.get(testCase.id)}</span>
                             <span className="min-w-0 flex-1 truncate font-mono text-xs" title={`${testCase.input_file} → ${testCase.output_file}`}>
                                 {testCase.input_file || '—'} <span className="text-muted-foreground">→</span> {testCase.output_file || '—'}
                             </span>
+                            {!subtaskOf.has(testCase.id) && testCase.points != null && (
+                                <span className="shrink-0 whitespace-nowrap text-xs tabular-nums">{t('problemData.testPoints', { points: formatTestPts(testCase.points) })}</span>
+                            )}
                             <span className="hidden sm:inline text-xs text-muted-foreground tabular-nums">#{testCase.id}</span>
                             <div className="flex items-center">
                                 <button
@@ -628,7 +633,7 @@ function TestCasesTab({
                                     onClick={() => onView(testCase, 'input')}
                                     className="p-1.5 max-sm:p-3 hover:bg-muted rounded transition-colors"
                                     title={t('problemData.viewEditInputTitle')}
-                                    aria-label={`${t('problemData.viewEditInputTitle')} ${testCase.order}`}
+                                    aria-label={`${t('problemData.viewEditInputTitle')} ${numbers.get(testCase.id)}`}
                                 >
                                     <Eye size={16} />
                                 </button>
@@ -637,7 +642,7 @@ function TestCasesTab({
                                     onClick={() => onView(testCase, 'output')}
                                     className="p-1.5 max-sm:p-3 hover:bg-muted rounded transition-colors"
                                     title={t('problemData.viewEditOutputTitle')}
-                                    aria-label={`${t('problemData.viewEditOutputTitle')} ${testCase.order}`}
+                                    aria-label={`${t('problemData.viewEditOutputTitle')} ${numbers.get(testCase.id)}`}
                                 >
                                     <FileText size={16} />
                                 </button>
@@ -647,7 +652,7 @@ function TestCasesTab({
                                     disabled={isDeleting}
                                     className="p-1.5 max-sm:p-3 hover:bg-destructive/10 rounded transition-colors text-destructive disabled:opacity-50"
                                     title={t('common.delete')}
-                                    aria-label={`${t('common.delete')} ${testCase.order}`}
+                                    aria-label={`${t('common.delete')} ${numbers.get(testCase.id)}`}
                                 >
                                     <Trash2 size={16} />
                                 </button>

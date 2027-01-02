@@ -1,5 +1,5 @@
 import api from '@/lib/api';
-import { uploadSlices } from '@/lib/adminApi';
+import { uploadSlices, type PolygonMessage } from '@/lib/adminApi';
 import { store } from '@/lib/codeDraft';
 import type { ExamChoices } from '@/lib/exams';
 
@@ -118,6 +118,8 @@ export interface SuggestionNote {
     code: string;
     problem?: string;
     detail?: string;
+    /** What importing a package said, with the code package_note. */
+    message?: PolygonMessage;
 }
 
 export interface SuggestionDetail {
