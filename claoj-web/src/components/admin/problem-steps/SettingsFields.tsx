@@ -13,13 +13,14 @@ import type { ProblemFormData } from '../ProblemForm';
 import { Fold, inputClass, labelClass } from './Fold';
 import { LanguageTable } from './LanguageTable';
 import { PointsGuide } from './PointsGuide';
+import { Select } from '@/components/ui/Select';
 
 const TIME_PRESETS = [0.25, 0.5, 1, 2];
 
 interface Named { id: number; full_name: string }
 
 /** How hard the problem is, and what it is judged with. */
-export function SettingsFields({ form, saved, groups = [], types = [], languages = [], licenses = [], initialAuthors, draftOnly, ownLimits }: {
+export function SettingsFields({ form, saved, groups, types = [], languages = [], licenses = [], initialAuthors, draftOnly, ownLimits }: {
     form: UseFormReturn<ProblemFormData>;
     /** The stored values, memory in MB: one from before today's limits is fine until it is changed. */
     saved: ProblemFormData;
@@ -33,6 +34,7 @@ export function SettingsFields({ form, saved, groups = [], types = [], languages
 }) {
     const t = useTranslations('Admin.problemForm');
     const tProblems = useTranslations('Problems');
+    const tCommon = useTranslations('Common');
     const tSteps = useTranslations('Admin.problemSteps');
     const { register, watch, setValue, formState: { errors } } = form;
     const seconds = watch('time_limit');
@@ -47,15 +49,15 @@ export function SettingsFields({ form, saved, groups = [], types = [], languages
                         <div>
                             <label htmlFor="problem-group" className={labelClass}>{tProblems('problemGroup')}</label>
                             {/* Empty = the API puts the problem in the default group (Luyện tập). */}
-                            <select
+                            <Select
                                 id="problem-group"
-                                className={inputClass}
+                                busy={groups ? undefined : tCommon('loading')}
                                 value={watch('group_id') || ''}
                                 onChange={e => setValue('group_id', e.target.value ? Number(e.target.value) : undefined)}
                             >
                                 <option value="">{tProblems('selectGroupPlaceholder')}</option>
-                                {groups.map(g => <option key={g.id} value={g.id}>{g.full_name}</option>)}
-                            </select>
+                                {groups?.map(g => <option key={g.id} value={g.id}>{g.full_name}</option>)}
+                            </Select>
                         </div>
                     )}
                     <div>
@@ -177,15 +179,14 @@ export function SettingsFields({ form, saved, groups = [], types = [], languages
                     />
                     <div>
                         <label htmlFor="problem-license" className={labelClass}>{t('licenseLabel')}</label>
-                        <select
+                        <Select
                             id="problem-license"
-                            className={inputClass}
                             value={watch('license_id') ?? ''}
                             onChange={e => setValue('license_id', e.target.value ? Number(e.target.value) : undefined)}
                         >
                             <option value="">{t('licenseNoneOption')}</option>
                             {licenses.map(license => <option key={license.id} value={license.id}>{license.name || license.key}</option>)}
-                        </select>
+                        </Select>
                     </div>
                 </Fold>
             )}

@@ -1,14 +1,14 @@
 'use client';
 
-import { useParams, useRouter } from 'next/navigation';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useParams } from 'next/navigation';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { ArrowLeft, Code2, Loader2, Shield } from 'lucide-react';
-import { toast } from 'sonner';
 import api from '@/lib/api';
 import { Link } from '@/navigation';
-import ProblemForm, { type ProblemFormData } from '@/components/admin/ProblemForm';
-import { problemFormToCreate } from '@/lib/adminForms';
+import ProblemForm from '@/components/admin/ProblemForm';
+import { PdfLeft } from '@/components/admin/problem-steps/PdfLeft';
+import { useCreateProblem } from '@/components/admin/problem-steps/useCreateProblem';
 import { DEFAULT_POINTS } from '@/lib/problemSteps';
 import { parseLeadingId } from '@/utils/route';
 import { useAuth } from '@/components/providers/AuthProvider';
@@ -20,7 +20,6 @@ export default function OrganizationProblemCreatePage() {
     const { id: idParam } = useParams<{ id: string }>();
     const id = parseLeadingId(idParam);
     const t = useTranslations('Organization');
-    const router = useRouter();
     const { user } = useAuth();
 
     const { data: org, isLoading } = useQuery({
@@ -31,22 +30,12 @@ export default function OrganizationProblemCreatePage() {
         }
     });
 
-    const createMutation = useMutation({
-        mutationFn: async (data: ProblemFormData) => {
-            const res = await api.post(`/organization/${id}/problems`, problemFormToCreate(data));
-            return res.data as { problem: { code: string } };
-        },
-        onSuccess: (data, sent) => {
-            toast.success(t('created'));
-            // On to its tests, for who may edit problems.
-            router.push(editor ? `/admin/problems/${data.problem.code}/edit?part=${sent.pdf_later ? 'statement' : 'settings'}` : `/problem/${data.problem.code}`);
-        },
-    });
-
     const allowed = !!org?.viewer_rights?.problems;
     // Without the permission it is the organization that has the right.
     const limited = !hasPerm(user, 'judge.create_organization_problem');
     const editor = limited || hasPerm(user, 'judge.edit_own_problem') || hasPerm(user, 'judge.edit_all_problem');
+    const { submit, isPending, left, ...pdf } = useCreateProblem(async data =>
+        (await api.post<{ problem: { code: string } }>(`/organization/${id}/problems`, data)).data.problem.code, editor);
 
     if (isLoading) {
         return (
@@ -94,7 +83,7 @@ export default function OrganizationProblemCreatePage() {
                 </div>
             </div>
 
-            <ProblemForm
+            {left ? <PdfLeft left={left} {...pdf} /> : <ProblemForm
                 editing={false}
                 part={editor ? 'statement' : undefined}
                 canUploadPdf={editor}
@@ -113,9 +102,9 @@ export default function OrganizationProblemCreatePage() {
                 }}
                 initialAuthors={user ? [{ id: org.user_id, label: user.username }] : []}
                 initialOptions={{ organization_ids: [{ id: org.id, label: org.name }] }}
-                onSubmit={async data => { await createMutation.mutateAsync(data); }}
-                isLoading={createMutation.isPending}
-            />
+                onSubmit={submit}
+                isLoading={isPending}
+            />}
         </div>
     );
 }

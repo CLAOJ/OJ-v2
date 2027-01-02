@@ -4,6 +4,7 @@ import { UseFormRegister, UseFormSetValue } from 'react-hook-form';
 import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
 import type { ContestProblemInput } from '@/types';
+import { Select } from '@/components/ui/Select';
 
 interface FormatSettings {
     format_name?: string;
@@ -69,9 +70,8 @@ export function FormatSection({ formData, selectedFormat, register, setValue, fo
                     <label htmlFor="contest-format" className="text-sm font-medium text-muted-foreground block mb-2">
                         {t('contestForm.formatLabel')}
                     </label>
-                    <select
+                    <Select
                         id="contest-format"
-                        className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                         value={selectedFormat || 'default'}
                         onChange={(e) => setValue('format_name', e.target.value)}
                     >
@@ -81,7 +81,7 @@ export function FormatSection({ formData, selectedFormat, register, setValue, fo
                         {CONTEST_FORMATS.map(f => (
                             <option key={f.value} value={f.value}>{f.label || tc('formatDefault')}</option>
                         ))}
-                    </select>
+                    </Select>
                 </div>
 
                 <div>

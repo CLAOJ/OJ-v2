@@ -26,6 +26,7 @@ export function TagsSection({ tags, selectedTags, onTagToggle }: TagsSectionProp
             </p>
             <TagSelect
                 id="contest-tags"
+                label={t('contestForm.tagsTitle')}
                 options={(tags?.data ?? []).map(tag => ({ id: tag.id, label: tag.name, color: tag.color }))}
                 value={selectedTags}
                 onChange={(ids) => {

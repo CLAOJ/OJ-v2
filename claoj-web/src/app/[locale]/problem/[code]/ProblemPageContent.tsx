@@ -79,6 +79,7 @@ import {
     validateTextSourceFile,
 } from '@/lib/submissionFile';
 import dayjs from 'dayjs';
+import { Select } from '@/components/ui/Select';
 
 // react-pdf touches browser-only APIs - load it client-side only.
 const PdfStatementViewer = dynamic(() => import('@/components/ui/PdfStatementViewer'), {
@@ -982,17 +983,17 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                         <div className="flex flex-wrap sm:flex-nowrap justify-between items-center gap-2 p-1.5 lg:p-2">
                             <div className="flex min-w-0 items-center gap-2 lg:pl-2">
                                 <Code2 size={16} className="hidden lg:block text-muted-foreground" />
-                                {/* Phones get the system picker: big rows, no tiny popover. */}
-                                <select
+                                {/* Phones get a select box: big rows, no tiny popover. */}
+                                <Select
                                     value={language}
                                     onChange={(e) => pickLanguage(e.target.value)}
                                     aria-label={t('layout.language')}
-                                    className="lg:hidden h-11 sm:h-9 min-w-0 max-w-[12rem] rounded-md border bg-background px-2 text-base sm:text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                    className="lg:hidden w-auto max-w-[12rem] sm:h-9 rounded-md font-medium"
                                 >
                                     {problem.languages.map(l => (
                                         <option key={l.key} value={l.key}>{l.name}</option>
                                     ))}
-                                </select>
+                                </Select>
                                 <div
                                     className="relative hidden lg:block"
                                     onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setLangOpen(false); }}

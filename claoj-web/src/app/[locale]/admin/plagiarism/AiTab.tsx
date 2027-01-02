@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Link } from '@/navigation';
 import { formatDateTime } from '@/lib/date';
 import { noteText as translateNote } from '@/lib/reviewNote';
+import { Select } from '@/components/ui/Select';
 
 type ApiError = { response?: { status?: number; data?: { error?: string } } };
 const errorText = (e: unknown) => (e as ApiError)?.response?.data?.error ?? String(e);
@@ -321,15 +322,15 @@ export default function AiTab({ contestKey, languages, problems }: { contestKey:
                     <div className="space-y-3 px-1">
                         <label className="block text-sm">
                             <span className="text-muted-foreground">{t('moss.ai.colProblem')}</span>
-                            <select value={selected} onChange={e => setProblem(e.target.value)} className="mt-1 w-full h-11 sm:h-9 px-2 rounded-md border bg-card text-base sm:text-sm">
+                            <Select value={selected} onChange={e => setProblem(e.target.value)} className="mt-1 sm:h-9">
                                 {problemCodes.map(c => <option key={c} value={c}>{c}</option>)}
-                            </select>
+                            </Select>
                         </label>
                         <label className="block text-sm">
                             <span className="text-muted-foreground">{t('moss.ai.language')}</span>
-                            <select value={lang} onChange={e => setLang(e.target.value)} className="mt-1 w-full h-11 sm:h-9 px-2 rounded-md border bg-card text-base sm:text-sm">
+                            <Select value={lang} onChange={e => setLang(e.target.value)} className="mt-1 sm:h-9">
                                 {langOptions.map(l => <option key={l} value={l}>{l}</option>)}
-                            </select>
+                            </Select>
                         </label>
                         <label className="block text-sm">
                             <span className="text-muted-foreground">{t('moss.ai.source')}</span>

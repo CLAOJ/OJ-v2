@@ -431,6 +431,12 @@ func TestAdminProblemDataUpload_GradingConfig(t *testing.T) {
 	require.Equal(t, http.StatusBadRequest, post(map[string]string{"checker": "standard", "grader": "interactive"}, "").Code)
 	require.Equal(t, http.StatusBadRequest, post(map[string]string{"checker": "nope"}, "").Code)
 	require.Equal(t, http.StatusBadRequest, post(map[string]string{"checker": "standard", "checker_args": "{bad"}, "").Code)
+
+	// An option that the judges cannot use is refused before the file is stored.
+	w = post(map[string]string{"checker": "bridged", "checker_args": `{"lang":"c++17"}`}, "late.cpp")
+	require.Equal(t, http.StatusBadRequest, w.Code)
+	require.Contains(t, w.Body.String(), `"option":"lang"`)
+	require.NoFileExists(t, filepath.Join(dir, "late.cpp"))
 }
 
 // Deleting what a subtask needs takes the whole subtask, and deleting the last test

@@ -296,7 +296,7 @@ export default function LessonListPage() {
                                                             upLabel={t('lessons.moveUp', { title: l.title })}
                                                             downLabel={t('lessons.moveDown', { title: l.title })}
                                                             onMove={(by, control) => moveLesson(s, i, by, control)} />
-                                                        <Select id={`lesson-${l.id}-stage`} className="w-40 pr-9 text-ellipsis aria-disabled:opacity-50"
+                                                        <Select id={`lesson-${l.id}-stage`} className="w-40 aria-disabled:opacity-50"
                                                             aria-disabled={!canReorder}
                                                             aria-label={t('lessons.stageOf', { title: l.title })}
                                                             value={stage.id}

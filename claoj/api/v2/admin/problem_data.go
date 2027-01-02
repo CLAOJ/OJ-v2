@@ -99,7 +99,18 @@ func AdminProblemData(c *gin.Context) {
 		"custom_header":   problemData.CustomHeader,
 		"test_cases":      items,
 		"test_case_count": len(testCases),
+		"grading_options": gradingOptions(c),
 	})
+}
+
+// gradingOptions are what a checker or interactor can be written in. Python is not for
+// an organization's administrator, see organizationGrading.
+func gradingOptions(c *gin.Context) gin.H {
+	languages := problemdata.ProgramLanguages
+	if auth.OrganizationOnly(c) {
+		languages = slices.DeleteFunc(slices.Clone(languages), func(l problemdata.ProgramLanguage) bool { return slices.Contains(l.Extensions, ".py") })
+	}
+	return gin.H{"languages": languages, "kinds": problemdata.ProgramKinds, "interactor_kinds": problemdata.InteractorKinds}
 }
 
 // AdminProblemDataUploadRequest - POST /api/v2/admin/problem/:code/data
@@ -623,6 +634,13 @@ func saveGradingForm(c *gin.Context, form *multipart.Form, pd models.ProblemData
 	old := pd
 	pd.Checker, pd.Grader = c.PostForm("checker"), c.PostForm("grader")
 	pd.CheckerArgs, pd.GraderArgs = c.PostForm("checker_args"), c.PostForm("grader_args")
+	for _, err := range []error{problemdata.CheckOptions(pd.CheckerArgs, old.CheckerArgs, false), problemdata.CheckOptions(pd.GraderArgs, old.GraderArgs, true)} {
+		var bad *problemdata.OptionError
+		if errors.As(err, &bad) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "code": "bad_option", "option": bad.Option})
+			return
+		}
+	}
 	for _, field := range form.Value["remove"] {
 		file := gradingFile(&pd, field)
 		if file == nil {

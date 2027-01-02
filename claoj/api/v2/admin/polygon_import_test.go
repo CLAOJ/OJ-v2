@@ -321,7 +321,8 @@ func TestImportPolygonOtherKinds(t *testing.T) {
 		// The example comes from the statement's own folder, and nothing from outside it.
 		require.Equal(t, "**Dominoes**\n\n## Ví dụ\n\n### Input\n\n```\n1 1\n```\n\n### Output\n\n**[File: `../../problem.xml`]**", problem.Description)
 		require.Empty(t, problem.PdfURL)
-		require.NoFileExists(t, filepath.Join("data", "problems", "latex", "statement.pdf"))
+		pdfs, _ := filepath.Glob("data/problems/latex/*.pdf")
+		require.Empty(t, pdfs)
 	})
 
 	t.Run("one test", func(t *testing.T) {
@@ -408,8 +409,8 @@ func TestImportPolygonLeavesNothing(t *testing.T) {
 			require.ErrorContains(t, tryImport(ctx, dir, pkg, opt), "the judge data: ")
 		},
 		"a statement that cannot be stored": func(t *testing.T, root, dir string, pkg *polygon.Package, opt importOptions) {
-			ctx := blocked(filepath.Join("data", "problems", opt.Code, "statement.pdf"))
-			require.ErrorContains(t, tryImport(ctx, dir, pkg, opt), "the statement: ")
+			failPDFUpdate(t)
+			require.ErrorContains(t, tryImport(context.Background(), dir, pkg, opt), "the statement: ")
 		},
 		"a statement that is not a PDF": func(t *testing.T, root, dir string, pkg *polygon.Package, opt importOptions) {
 			require.NoError(t, os.WriteFile(filepath.Join(dir, "statements", "english", "problem.pdf"), []byte("not a pdf"), 0o644))
@@ -801,33 +802,6 @@ func TestCopyTestFile(t *testing.T) {
 	got, err := os.ReadFile(target)
 	require.NoError(t, err)
 	require.Equal(t, long+"\na\rb\n\r\n\r", string(got))
-}
-
-// Without the bucket the upload endpoint does not look at the content.
-func TestAdminProblemPdfUploadLocal(t *testing.T) {
-	setupPolygonTest(t)
-	require.NoError(t, db.DB.Omit(clause.Associations).Create(&models.Problem{Code: "P1", Name: "P1"}).Error)
-	var body bytes.Buffer
-	mw := multipart.NewWriter(&body)
-	part, err := mw.CreateFormFile("pdf_file", "any.pdf")
-	require.NoError(t, err)
-	_, err = part.Write([]byte("not a pdf"))
-	require.NoError(t, err)
-	require.NoError(t, mw.Close())
-	gin.SetMode(gin.TestMode)
-	r := gin.New()
-	r.POST("/problem/:code/pdf", AdminProblemPdfUpload)
-	req := httptest.NewRequest(http.MethodPost, "/problem/P1/pdf", &body)
-	req.Header.Set("Content-Type", mw.FormDataContentType())
-	w := httptest.NewRecorder()
-	r.ServeHTTP(w, req)
-
-	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	require.JSONEq(t, `{"message":"PDF uploaded successfully","pdf_url":"statement.pdf","pdf_path":"data/problems/P1/statement.pdf"}`, w.Body.String())
-	require.Equal(t, "statement.pdf", loadProblem(t, "P1").PdfURL)
-	stored, err := os.ReadFile("data/problems/P1/statement.pdf")
-	require.NoError(t, err)
-	require.Equal(t, "not a pdf", string(stored))
 }
 
 // stepContext runs before at each step of an import, which asks Err once a step.

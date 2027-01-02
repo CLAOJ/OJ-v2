@@ -18,6 +18,7 @@ import { PaginationBar } from '@/components/ui/PaginationBar';
 import { SortableHeader } from '@/components/ui/SortableHeader';
 import { Search, UserCheck, Send, Mail, KeyRound, UserX } from 'lucide-react';
 import dayjs from 'dayjs';
+import { Select } from '@/components/ui/Select';
 
 const FILTER_KEYS = ['search', 'status', 'order'] as const;
 const PAGE_SIZE = 50;
@@ -117,16 +118,16 @@ export default function AdminRegistrationsPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-                <select
+                <Select
                     aria-label={t('registrations.statusFilter')}
-                    className="h-10 px-3 rounded-xl bg-card border max-sm:text-base"
+                    className="sm:w-48"
                     value={status}
                     onChange={(e) => setFilters({ status: e.target.value })}
                 >
                     <option value="pending">{t('registrations.statusPending')}</option>
                     <option value="active">{t('registrations.statusActive')}</option>
                     <option value="all">{t('registrations.statusAll')}</option>
-                </select>
+                </Select>
                 {!isSuperuser && (
                     <span className="text-xs text-muted-foreground">{t('registrations.superuserOnly')}</span>
                 )}

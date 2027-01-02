@@ -38,6 +38,7 @@ import {
     LogIn
 } from 'lucide-react';
 import dayjs from 'dayjs';
+import { Select } from '@/components/ui/Select';
 
 const FILTER_KEYS = ['search', 'role', 'status', 'group_id', 'sort', 'order'] as const;
 const PAGE_SIZE = 50;
@@ -204,32 +205,31 @@ export default function AdminUserPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-                <select
+                <Select
                     aria-label={t('users.roleFilter')}
-                    className="h-10 px-3 rounded-xl bg-card border max-sm:text-base"
+                    className="sm:w-48"
                     value={role}
                     onChange={(e) => setFilters({ role: e.target.value })}
                 >
                     <option value="">{t('users.roleAll')}</option>
                     <option value="staff">{t('users.staff')}</option>
                     <option value="superuser">{t('users.superuser')}</option>
-                </select>
-                <select
+                </Select>
+                <Select
                     aria-label={t('users.statusFilter')}
-                    className="h-10 px-3 rounded-xl bg-card border max-sm:text-base"
+                    className="sm:w-48"
                     value={status}
                     onChange={(e) => setFilters({ status: e.target.value })}
                 >
                     <option value="">{t('users.statusAll')}</option>
                     <option value="active">{t('users.active')}</option>
                     <option value="inactive">{t('users.deactivated')}</option>
-                </select>
+                </Select>
                 {canListGroups && (groupsQuery.isError && !groupsQuery.data ? (
                     <Button variant="outline" onClick={() => groupsQuery.refetch()}>{t('users.groupsFailed')}</Button>
                 ) : (
-                    <select
+                    <Select
                         aria-label={t('users.groupFilter')}
-                        className="h-10 max-w-full px-3 rounded-xl bg-card border max-sm:text-base"
                         value={filters.group_id ?? ''}
                         onChange={(e) => setFilters({ group_id: e.target.value })}
                     >
@@ -237,7 +237,7 @@ export default function AdminUserPage() {
                         {(groupsQuery.data ?? []).map(group => (
                             <option key={group.id} value={group.id}>{group.name}</option>
                         ))}
-                    </select>
+                    </Select>
                 ))}
             </div>
 

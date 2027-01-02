@@ -26,7 +26,9 @@ jest.mock('@/navigation', () => ({
     ),
     useRouter: () => ({ push: jest.fn(), replace: jest.fn(), prefetch: jest.fn(), back: jest.fn() }),
 }));
+jest.mock('next/dynamic', () => () => () => null);
 jest.mock('@/lib/api', () => ({
+    problemPdfApi: { getPdfUrl: () => '/pdf' },
     __esModule: true,
     default: { get: jest.fn(), put: jest.fn(), post: jest.fn(), delete: jest.fn() },
 }));
@@ -144,14 +146,7 @@ describe('the statement in the problem editor', () => {
         const statement = await screen.findByRole('textbox', { name: /^storyLabel/ });
         expect((statement as HTMLTextAreaElement).required).toBe(required);
         // The API stores a file name here, which a type="url" field would refuse to send.
-        expect(screen.getByLabelText('pdfUrlLabel')).toBeValid();
-    });
-
-    it('asks for no text once a new problem has a PDF, as the API does', () => {
-        renderWithQuery(<ProblemForm onSubmit={jest.fn()} />);
-        expect(screen.getByRole('textbox', { name: /^storyLabel/ })).toBeRequired();
-        fireEvent.change(screen.getByLabelText('pdfUrlLabel'), { target: { value: 'statement.pdf' } });
-        expect(screen.getByRole('textbox', { name: /^storyLabel/ })).not.toBeRequired();
+        if (pdf_url) expect(screen.getByLabelText('pdfUrlLabel')).toBeValid();
     });
 });
 

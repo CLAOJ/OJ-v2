@@ -542,6 +542,15 @@ func (s *ProblemService) UpdateProblem(req UpdateProblemRequest) (*ProblemProfil
 		if *req.PdfURL != "" && *req.PdfURL != problem.PdfURL && !storage.ValidPDFURL(*req.PdfURL) {
 			return nil, ErrInvalidPdfURL
 		}
+		if *req.PdfURL == "" && problem.PdfURL != "" {
+			text := problem.Description
+			if req.Description != nil {
+				text = *req.Description
+			}
+			if strings.TrimSpace(text) == "" {
+				return nil, ErrStatementMissing
+			}
+		}
 		updates["pdf_url"] = *req.PdfURL
 	}
 	if req.GroupID != nil {

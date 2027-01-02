@@ -1,24 +1,22 @@
 'use client';
 
-import { useRouter, useSearchParams } from 'next/navigation';
-import { useMutation } from '@tanstack/react-query';
+import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { ArrowLeft, FileArchive, PenLine } from 'lucide-react';
-import { toast } from 'sonner';
 import { adminProblemApi } from '@/lib/adminApi';
-import { problemFormToCreate } from '@/lib/adminForms';
 import { hasPerm } from '@/lib/permissions';
 import { Link } from '@/navigation';
-import ProblemForm, { type ProblemFormData } from '@/components/admin/ProblemForm';
+import ProblemForm from '@/components/admin/ProblemForm';
 import { PartHead } from '@/components/admin/problem-steps/Fold';
+import { PdfLeft } from '@/components/admin/problem-steps/PdfLeft';
 import { PolygonImport } from '@/components/admin/problem-steps/PolygonImport';
+import { useCreateProblem } from '@/components/admin/problem-steps/useCreateProblem';
 import { useAuth } from '@/components/providers/AuthProvider';
 
 const STARTS = [{ start: 'blank', Icon: PenLine }, { start: 'polygon', Icon: FileArchive }] as const;
 
 export default function CreateProblemPage() {
     const t = useTranslations('Admin');
-    const router = useRouter();
     const { user } = useAuth();
     const meId = user?.profile?.id;
     // Who can come back to the problem does one part after the other; who cannot, all at once.
@@ -27,15 +25,7 @@ export default function CreateProblemPage() {
     const mayImport = editor && hasPerm(user, 'judge.add_problem'); // as the server asks for
     const start = !mayImport ? 'blank' : STARTS.find(s => s.start === asked)?.start;
 
-    const createMutation = useMutation({
-        mutationFn: (data: ProblemFormData) => adminProblemApi.create(problemFormToCreate(data)),
-        onSuccess: (response, sent) => {
-            const code = response.data.problem?.code;
-            if (!code) return;
-            toast.success(t(sent.pdf_later ? 'problems.createdPdf' : 'problems.createdNext'));
-            router.push(editor ? `/admin/problems/${code}/edit?part=${sent.pdf_later ? 'statement' : 'settings'}` : `/problem/${code}`);
-        },
-    });
+    const { submit, isPending, left, ...pdf } = useCreateProblem(async data => (await adminProblemApi.create(data)).data.problem.code, editor);
 
     return (
         <div className="space-y-6">
@@ -66,7 +56,8 @@ export default function CreateProblemPage() {
                 </ul>
             )}
             {start === 'polygon' && <PolygonImport />}
-            {start === 'blank' && <>
+            {left && <PdfLeft left={left} {...pdf} />}
+            {start === 'blank' && !left && <>
                 <PartHead title={t('problemSteps.parts.statement')} purpose={t(editor ? 'problems.createSubtitle' : 'problemSteps.createWhole')} />
                 {/* The creator starts as an author; picking adds others. Remount once
                     the session has loaded so the default applies. */}
@@ -76,8 +67,8 @@ export default function CreateProblemPage() {
                     canManageByHand={hasPerm(user, 'judge.change_manually_managed')}
                     key={meId ?? 0}
                     initialAuthors={meId && user ? [{ id: meId, label: user.username }] : undefined}
-                    onSubmit={async data => { await createMutation.mutateAsync(data); }}
-                    isLoading={createMutation.isPending}
+                    onSubmit={submit}
+                    isLoading={isPending}
                 />
             </>}
         </div>

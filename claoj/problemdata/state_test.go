@@ -1,6 +1,8 @@
 package problemdata
 
 import (
+	"archive/zip"
+	"bytes"
 	"os"
 	"path/filepath"
 	"testing"
@@ -95,4 +97,42 @@ func TestFingerprint(t *testing.T) {
 	require.NotEqual(t, first, tests)
 	require.NotEqual(t, tests, write("a.zip", "y", at.Add(time.Second)))
 	require.Equal(t, write("a.zip", "x", at), write("statement.pdf", "%PDF", at), "a statement is no test")
+}
+
+// Saving the same tests or the same program again makes another file with the same inside.
+func TestFingerprintGoesByContent(t *testing.T) {
+	old := config.C.App.ProblemDataRoot
+	t.Cleanup(func() { config.C.App.ProblemDataRoot = old })
+	config.C.App.ProblemDataRoot = t.TempDir()
+	dir := filepath.Join(config.C.App.ProblemDataRoot, "p")
+	require.NoError(t, os.Mkdir(dir, 0o755))
+	at := time.Now().Add(-time.Hour)
+	put := func(name string, raw []byte) (now, before string) {
+		at = at.Add(time.Second)
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name), raw, 0o644))
+		require.NoError(t, os.Chtimes(filepath.Join(dir, name), at, at))
+		return Fingerprint("p"), OldFingerprint("p")
+	}
+	archive := func(text string) []byte {
+		var raw bytes.Buffer
+		w := zip.NewWriter(&raw)
+		f, err := w.CreateHeader(&zip.FileHeader{Name: "1.in", Method: zip.Deflate, Modified: at})
+		require.NoError(t, err)
+		f.Write([]byte(text))
+		require.NoError(t, w.Close())
+		return raw.Bytes()
+	}
+	first, before := put("a.zip", archive("1 2"))
+	require.NotEmpty(t, first)
+	changed, _ := put("a.zip", archive("1 3"))
+	require.NotEqual(t, first, changed)
+	again, oldAgain := put("a.zip", archive("1 2"))
+	require.Equal(t, first, again)
+	require.NotEqual(t, before, oldAgain, "the old way goes by time")
+
+	program, _ := put("chk.cpp", []byte("return 0;"))
+	other, _ := put("chk.cpp", []byte("return 1;"))
+	require.NotEqual(t, program, other, "as long as before")
+	back, _ := put("chk.cpp", []byte("return 0;"))
+	require.Equal(t, program, back)
 }

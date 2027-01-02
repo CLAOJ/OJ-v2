@@ -1,4 +1,4 @@
-# Specification Quality Checklist: Select Boxes and Checker Settings
+# Specification Quality Checklist: Select Boxes, Checker Settings, Judging Again, and PDF Statements
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
 **Created**: 2027-01-02
@@ -32,3 +32,4 @@
 ## Notes
 
 - JSON, testlib and the kinds of checker are words that setters see on the page today, not choices of implementation.
+- Checked again on 2027-01-02 after judging again and PDF statements were added, and after planning.

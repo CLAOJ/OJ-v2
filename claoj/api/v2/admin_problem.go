@@ -10,6 +10,7 @@ import (
 
 	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/db"
+	"github.com/CLAOJ/claoj/jobs"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/service/problem"
 	"github.com/CLAOJ/claoj/service/relations"
@@ -116,7 +117,12 @@ func AdminProblemDetail(c *gin.Context) {
 		return
 	}
 
-	sample, err := sampleState(models.Problem{ID: profile.ID, Code: profile.Code, TimeLimit: profile.TimeLimit, MemoryLimit: profile.MemoryLimit})
+	judged := models.Problem{ID: profile.ID, Code: profile.Code, TimeLimit: profile.TimeLimit, MemoryLimit: profile.MemoryLimit}
+	sample, err := sampleState(judged)
+	failed := []string{}
+	if err == nil && sample == solution.StateOK {
+		failed, err = solution.FailedChecks(judged)
+	}
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return
@@ -131,11 +137,13 @@ func AdminProblemDetail(c *gin.Context) {
 		LanguageLimits []problem.LanguageLimit `json:"language_limits"`
 		// How its sample code stands; "" for a problem that needs none.
 		Sample string `json:"sample"`
+		// Names of check codes that did not do what is expected; empty unless sample is "ok".
+		FailedChecks []string `json:"failed_checks"`
 		// The caller only fills in the draft of an own suggestion: see AdminProblemUpdate.
 		DraftOnly bool `json:"draft_only,omitempty"`
 		// The caller edits it for its organization.
 		OrganizationOnly bool `json:"organization_only,omitempty"`
-	}{profile, profile.Missing(), mayPublish(c, profile.IsOrganizationPrivate), mayHide(c), limits, sample, auth.DraftSuggesterOnly(c), auth.OrganizationOnly(c)})
+	}{profile, profile.Missing(), mayPublish(c, profile.IsOrganizationPrivate), mayHide(c), limits, sample, failed, auth.DraftSuggesterOnly(c), auth.OrganizationOnly(c)})
 }
 
 // sampleState is the state of the sample code of p, which only its editors may know.
@@ -396,7 +404,7 @@ func AdminProblemUpdate(c *gin.Context) {
 	// ignored without their perm; a public problem needs change_public_visibility
 	// or (org-private and create_private_problem).
 	var cur models.Problem
-	if err := db.DB.Select("id", "code", "is_public", "is_organization_private", "is_full_markup", "time_limit", "memory_limit").
+	if err := db.DB.Select("id", "code", "is_public", "is_organization_private", "is_full_markup", "time_limit", "memory_limit", "pdf_url").
 		Where("code = ?", code).First(&cur).Error; err != nil {
 		c.JSON(http.StatusNotFound, apiUserError("problem not found"))
 		return
@@ -413,12 +421,16 @@ func AdminProblemUpdate(c *gin.Context) {
 			return
 		}
 	}
+	// They may take the PDF away, which they may also delete, but not name a file.
+	if auth.LimitedAuthor(c) && input.PdfURL != nil && *input.PdfURL != "" {
+		input.PdfURL = nil
+	}
 	// The suggester of a draft fills it in; the rest of the form is left as it is.
 	if auth.DraftSuggesterOnly(c) {
 		kept := input
 		input = problemUpdateInput{
 			Name: kept.Name, Description: kept.Description, Points: kept.Points, Partial: kept.Partial,
-			TimeLimit: kept.TimeLimit, MemoryLimit: kept.MemoryLimit, Summary: kept.Summary,
+			TimeLimit: kept.TimeLimit, MemoryLimit: kept.MemoryLimit, Summary: kept.Summary, PdfURL: kept.PdfURL,
 			TypeIDs: kept.TypeIDs, AddTypeIDs: kept.AddTypeIDs, RemoveTypeIDs: kept.RemoveTypeIDs,
 		}
 	}
@@ -428,7 +440,7 @@ func AdminProblemUpdate(c *gin.Context) {
 			return
 		}
 		// It stays in its organization, where they decide whether the members see it.
-		input.IsOrganizationPrivate, input.OrganizationIDs, input.PdfURL = nil, nil, nil
+		input.IsOrganizationPrivate, input.OrganizationIDs = nil, nil
 		input.SuggesterID, input.ClearSuggesterID = nil, false
 		canPriv = true
 	}
@@ -526,6 +538,10 @@ func AdminProblemUpdate(c *gin.Context) {
 		}
 		c.JSON(http.StatusBadRequest, atField(apiClientError(err), err))
 		return
+	}
+	// An address that staff typed may be wrong: the file stays for a way back.
+	if input.PdfURL != nil && *input.PdfURL == "" {
+		jobs.DropOldPDF(cur.ID, cur.Code, cur.PdfURL)
 	}
 
 	c.JSON(http.StatusOK, gin.H{

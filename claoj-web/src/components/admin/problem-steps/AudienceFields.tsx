@@ -7,6 +7,7 @@ import { EntityPicker, type EntityOption } from '../EntityPicker';
 import { FieldError, errorProps } from '../FormErrorList';
 import type { ProblemFormData } from '../ProblemForm';
 import { Fold, inputClass, labelClass } from './Fold';
+import { Select } from '@/components/ui/Select';
 
 const SOURCE_MODES = ['A', 'S', 'O', 'F'] as const;
 const TESTCASE_MODES = ['A', 'C', 'O'] as const;
@@ -80,15 +81,15 @@ export function AudienceFields({ form, organizationOnly, initialOptions = {} }: 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                         <label htmlFor="submission-visibility" className={labelClass}>{t('submissionVisibilityLabel')}</label>
-                        <select id="submission-visibility" className={inputClass} {...register('submission_source_visibility_mode')}>
+                        <Select id="submission-visibility" {...register('submission_source_visibility_mode')}>
                             {SOURCE_MODES.map(mode => <option key={mode} value={mode}>{t(`submissionVisibility.${mode}`)}</option>)}
-                        </select>
+                        </Select>
                     </div>
                     <div>
                         <label htmlFor="testcase-visibility" className={labelClass}>{t('testcaseVisibilityLabel')}</label>
-                        <select id="testcase-visibility" className={inputClass} {...register('testcase_visibility_mode')}>
+                        <Select id="testcase-visibility" {...register('testcase_visibility_mode')}>
                             {TESTCASE_MODES.map(mode => <option key={mode} value={mode}>{t(`testcaseVisibility.${mode}`)}</option>)}
-                        </select>
+                        </Select>
                     </div>
                     <div>
                         <label htmlFor="publish-date" className={labelClass}>{t('dateLabel')}</label>

@@ -134,3 +134,4 @@ Cả ba: cao ít nhất 44 px trên điện thoại, dùng được bằng bàn 
 - Sửa code mẫu (nút Sửa, "Lưu và chấm" hoặc "Lưu"): đã thêm vào spec 020 rồi bỏ ra trong cùng ngày, theo ý người dùng. Phần lưu code mẫu giữ nguyên.
 - Đã duyệt 6 điểm chỉnh từ bước analyze và cho code spec 019 trên nhánh `acsfid/polygon-import`, mở pull request, không merge.
 - Spec 020 thêm: khi bộ test đổi (đã lưu) thì phải chấm lại code mẫu để kiểm chứng; chưa chấm lại thì trang hiện cảnh báo, kèm nút "Chấm lại" ngay tại chỗ.
+- Spec 020 thêm: đề bằng file PDF chọn ngay ở đầu phần Đề bài (1A), viết thêm chữ không bắt buộc (2A), ô URL vào "Nâng cao" (3A). Code kiểm chứng lệch kết quả có cảnh báo riêng (A). Chuyển PDF sang Markdown: đã tìm hiểu, người dùng bỏ.

@@ -241,3 +241,19 @@ Not done:
 - A testlib checker that gives more points than a test is worth here ends in an internal error. The import
   warns only when the package has no points.
 - Points of a single test cannot be typed by hand.
+
+## Select boxes, checker settings and PDF statements (spec 020)
+
+To do at release:
+
+- Update the API description that claoj-mcp holds: `failed_checks` of a problem, `grading_options` of its
+  data, and the codes `bad_option`, `tests_not_synced`, `not_pdf` and `pdf_too_large`.
+- Try the select boxes on a real iPhone; only WebKit on a computer was tried.
+
+Not done:
+
+- Checkers in Java are not offered: the second use in one judge process ends in an internal error of the
+  judge. Interactors of the kinds themis, cms and peg are not offered either: the judge cannot start them.
+- Fingerprints without `2:` are still compared the old way (`OldFingerprint` in `claoj/problemdata/state.go`).
+  Delete it once every sample code has run again.
+- A clone takes `pdf_url` of the problem but not the file in its folder or bucket, so its PDF is not found.

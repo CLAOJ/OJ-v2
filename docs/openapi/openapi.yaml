@@ -8652,6 +8652,8 @@ paths:
                       $ref: '#/components/schemas/TestCaseItem'
                   test_case_count:
                     type: integer
+                  grading_options:
+                    $ref: '#/components/schemas/GradingOptions'
         '403':
           description: The caller may not edit this problem.
           content:
@@ -9404,7 +9406,7 @@ paths:
       - Editor-Problems
       summary: Run codes of a problem again
       operationId: adminProblemSolutionRun
-      description: 'Judges them on every test in place of their last runs, through a queue that judges read last; no submission is made. Codes in a language that the problem does not allow are left out. 403 also when the caller is restricted from submitting. Permission: judge.edit_own_problem, plus judge.edit_all_problem, or judge.edit_public_problem when the
+      description: 'Judges them on every test in place of their last runs, through a queue that judges read last; no submission is made. Tests that the judges do not have yet are handed over first. Codes in a language that the problem does not allow are left out. 403 also when the caller is restricted from submitting. Permission: judge.edit_own_problem, plus judge.edit_all_problem, or judge.edit_public_problem when the
         problem is public, or author/curator of the problem; the suggester of an unpublished draft; superuser always allowed.'
       x-required-permission:
       - judge.edit_own_problem
@@ -9443,7 +9445,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProblemRefusal'
         '409':
-          description: code is no_tests.
+          description: code is no_tests, or tests_not_synced when the tests could not be handed to the judges.
           content:
             application/json:
               schema:
@@ -10168,8 +10170,9 @@ paths:
       summary: Upload a problem statement PDF
       operationId: adminProblemPdfUpload
       description: 'Direct multipart upload. With object storage enabled the file is stored under problems/<code>/ with a
-        random statement-<hex>.pdf name and the response has no pdf_path; otherwise it is written to data/problems/<code>/statement.pdf
-        and pdf_path is returned. Only application/pdf is accepted when storage is enabled. Permission: judge.edit_own_problem,
+        random statement-<hex>.pdf name and the response has no pdf_path; otherwise it is written to data/problems/<code>/ under
+        such a name and pdf_path is returned. At most 20 MB, and the content has to be a PDF. The file it replaces is deleted
+        10 minutes later, unless a problem still uses it. Permission: judge.edit_own_problem,
         plus judge.edit_all_problem, or judge.edit_public_problem when the problem is public, or author/curator of the problem;
         superuser always allowed.'
       x-required-permission:
@@ -10214,11 +10217,17 @@ paths:
                     type: string
                     description: Local path, returned only when object storage is disabled.
         '400':
-          description: Missing file or not a PDF.
+          description: Missing file; code is not_pdf when the content is no PDF.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ProblemRefusal'
+        '413':
+          description: code is pdf_too_large, above 20 MB.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemRefusal'
         '403':
           description: The caller may not edit this problem.
           content:
@@ -10364,7 +10373,7 @@ paths:
                     type: string
                     description: Stored file name, statement-<hex>.pdf.
         '400':
-          description: Invalid key, missing tmp object, or disallowed type/size.
+          description: Invalid key or missing tmp object; code is not_pdf or pdf_too_large for a file of another type or size.
           content:
             application/json:
               schema:
@@ -25571,7 +25580,7 @@ paths:
         links. When R2 does not have the object, a v2-native `pdf_url` (a bare filename) is resolved to `data/problems/<code>/<file>`
         and served from disk as `application/pdf` with `Content-Disposition: inline`. A v1-migrated `/pdf/<uuid>.pdf` path
         has no local file and answers `404 PDF statement not available`; a path escaping the problem directory answers `400
-        invalid PDF path`. Local files larger than 10 MB answer `400 PDF file too large`, a missing file `404 PDF file not
+        invalid PDF path`. Local files larger than 20 MB answer `400 PDF file too large`, a missing file `404 PDF file not
         found`. If the storage call itself fails, `502 PDF storage unavailable`.'
       security:
       - {}
@@ -25622,7 +25631,7 @@ paths:
                 type: string
                 example: private, no-store
         '400':
-          description: Invalid PDF path, or the PDF file is larger than 10 MB.
+          description: Invalid PDF path, or the PDF file is larger than 20 MB.
           content:
             application/json:
               schema:
@@ -29522,6 +29531,11 @@ components:
     ProblemProfile:
       type: object
       properties:
+        failed_checks:
+          type: array
+          description: The names of check codes that did not do what is expected of them; empty unless sample is ok.
+          items:
+            type: string
         missing:
           type: array
           description: What the problem needs before it can be public.
@@ -29801,6 +29815,8 @@ components:
           description: Requires judge.change_manually_managed, otherwise ignored.
         pdf_url:
           type: string
+          description: Empty takes the PDF away, for everyone who may edit the statement; 400 statement_missing when no text is left.
+            Other values are for site staff and ignored from others.
         group_id:
           type: integer
         author_ids:
@@ -31129,11 +31145,43 @@ components:
                     type: number
                   feedback:
                     type: string
+    GradingOptions:
+      type: object
+      description: What the program of a checker or interactor can be.
+      properties:
+        languages:
+          type: array
+          description: Those that need Python are left out for an administrator of an organization.
+          items:
+            type: object
+            properties:
+              key:
+                type: string
+                description: The value of "lang" in checker_args or grader_args.
+              name:
+                type: string
+              extensions:
+                type: array
+                items:
+                  type: string
+              interactor_only:
+                type: boolean
+                description: Present and true when a checker cannot be in it.
+        kinds:
+          type: array
+          description: The values of "type" for a checker.
+          items:
+            type: string
+        interactor_kinds:
+          type: array
+          description: The values of "type" for an interactor.
+          items:
+            type: string
     SolutionState:
       type: string
       enum: [none, language, new, running, outdated, failed, ok, '']
       description: 'How a code of the setters stands, the first that fits: there is no sample code, its language is not allowed,
-        it was never run, it runs, the code or the tests or limits changed since, it did not do what was expected, or it did.
+        it was never run, it runs, the code or the content of the tests, checker or limits changed since, it did not do what was expected, or it did.
         Empty for the sample code of a problem whose languages all take files, which needs none.'
     ProblemRefusal:
       allOf:
@@ -31144,7 +31192,7 @@ components:
             type: string
             description: 'Why: code_invalid, code_taken, code_files, code_judging, code_prefix, name_long, statement_missing,
               not_ready, points, time_limit, memory_limit, limits_capped, language_limit, pdf_url, source_long, og_image_long,
-              public_denied or organization_private, or what an operation lists. Missing for other errors.'
+              public_denied, organization_private, not_pdf or pdf_too_large, or what an operation lists. Missing for other errors.'
           field:
             type: string
             description: The field of the request that it is about, where there is one.
@@ -31156,6 +31204,9 @@ components:
           language_id:
             type: integer
             description: With language_limit, the language that it is about.
+          option:
+            type: string
+            description: With bad_option, the key in checker_args or grader_args.
     ProblemExample:
       type: object
       properties:

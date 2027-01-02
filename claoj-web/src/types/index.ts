@@ -846,6 +846,8 @@ export interface AdminProblemDetail {
     language_limits?: ProblemLanguageLimit[];
     /** How its sample code did; empty when it needs none. */
     sample?: SampleState | '';
+    /** Check codes that did not do what is expected, while the sample code is ok. */
+    failed_checks?: string[];
 }
 
 /** The own limits of a language, memory in KB. Both null: none (any more). */

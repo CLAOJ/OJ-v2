@@ -13,6 +13,7 @@ import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogT
 import { DropZone, FilesTab, ConfigTab, ReorderTests } from '@/components/admin/problem-data';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
 import { useGuardedClose } from '@/hooks/useGuardedClose';
+import { problemChanged } from '@/components/admin/problem-steps/useProblemSolutions';
 import type { AdminProblemDetail } from '@/types';
 import { Fold, PartHead } from './Fold';
 
@@ -73,7 +74,7 @@ export function TestsPart({ problem, canManageByHand }: { problem: AdminProblemD
     const [syncError, setSyncError] = useState<string | null>(null);
     const synced = (res: { data?: JudgeSync }) => {
         // Whether the problem has tests, and whether its sample code is out of date.
-        queryClient.invalidateQueries({ queryKey: ['admin-problem-detail', code] });
+        problemChanged(queryClient, code);
         const ok = res.data?.judge_synced !== false;
         setSyncError(ok ? '' : res.data?.judge_sync_error || t('problemData.syncUnknown'));
         if (!ok) toast.error(t('problemData.syncFailedToast'));

@@ -19,7 +19,8 @@ const nothing: ProblemCheck = { missing: [], remarks: [], checked: ['sample', 'p
 let client: QueryClient;
 // Until nothing is on its way, however busy the computer is.
 const settle = () => act(async () => {
-    do await new Promise(r => setTimeout(r, 5)); while (client.isFetching() || client.isMutating());
+    do await new Promise(done => setTimeout(done, 5)); while (client.isFetching() || client.isMutating());
+    await new Promise(done => setTimeout(done, 5)); // the last answer reaches the page in a tick of its own
 });
 
 async function show(check: Partial<ProblemCheck> = {}, more: Partial<AdminProblemDetail> = {}, dirty = false) {
@@ -106,4 +107,13 @@ it('asks for the subtask only when every test is in one', async () => {
     await press(/addExamples/);
     expect(add).toHaveBeenLastCalledWith('a', [{ input: '1 2', output: '3' }], 2);
     expect(problemCheckApi.check).toHaveBeenCalledTimes(2);
+});
+
+it('asks too when a check code passes that should fail, and lets old codes be judged', async () => {
+    await show({ remarks: [{ code: 'check_code', name: 'slow', state: 'outdated' }] }, { failed_checks: ['greedy'] });
+    expect(screen.getByRole('button', { name: /runAgain/ })).toBeInTheDocument();
+    mockConfirm.mockResolvedValueOnce(false);
+    await press(/problemSteps.publish$/);
+    expect(mockConfirm).toHaveBeenCalledWith(expect.stringContaining('greedy'));
+    expect(adminProblemApi.update).not.toHaveBeenCalled();
 });

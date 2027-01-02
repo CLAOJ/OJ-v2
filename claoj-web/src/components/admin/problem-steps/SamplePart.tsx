@@ -1,11 +1,11 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRef, useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { AlertTriangle, Check, Loader2, Pencil, Play, Plus, Trash2 } from 'lucide-react';
-import { apiErrorMessage } from '@/lib/apiError';
+import { solutionsKey, useProblemSolutions, useSolutionRefusal } from '@/components/admin/problem-steps/useProblemSolutions';
 import type { Part } from '@/lib/problemSteps';
 import { MAX_CHECKS, problemSolutionsApi, seconds, type ProblemSolution, type ProblemSolutions } from '@/lib/problemSolutions';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
@@ -21,22 +21,9 @@ export function SamplePart({ problem, onPart }: { problem: AdminProblemDetail; o
     const tSteps = useTranslations('Admin.problemSteps');
     const code = problem.code;
     const queryClient = useQueryClient();
-    // Below the key of the problem: whatever makes that old makes the runs old too.
-    const key = ['admin-problem-detail', code, 'solutions'];
-    const { data, isError, refetch } = useQuery({
-        queryKey: key,
-        queryFn: () => problemSolutionsApi.list(code),
-        refetchInterval: query => query.state.data?.data.some(s => s.state === 'running') ? 1500 : false,
-    });
-    const store = (all: ProblemSolutions) => queryClient.setQueryData(key, all);
+    const { data, isError, refetch } = useProblemSolutions(problem, true);
+    const store = (all: ProblemSolutions) => queryClient.setQueryData(solutionsKey(code), all);
     const sample = data?.data.find(s => s.is_main);
-
-    // The bar above shows the state of the sample code as the problem has it.
-    const state = data && (sample?.state ?? 'none');
-    useEffect(() => {
-        if (state && state !== problem.sample) void queryClient.invalidateQueries({ queryKey: ['admin-problem-detail', code], exact: true });
-        // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the code changes its state
-    }, [state]);
 
     if (isError && !data) return <ErrorState message={t('loadFailed')} onRetry={() => void refetch()} />;
     return (
@@ -64,7 +51,7 @@ export function SamplePart({ problem, onPart }: { problem: AdminProblemDetail; o
 /** Codes that should fail, or pass in another language: they show whether the tests tell right from wrong. */
 function Checks({ code, all, canRun, onChange }: { code: string; all: ProblemSolutions; canRun: boolean; onChange: (all: ProblemSolutions) => void }) {
     const t = useTranslations('Admin.problemSample');
-    const tRestriction = useTranslations('Restriction');
+    const refusal = useSolutionRefusal();
     const confirm = useConfirm();
     const [open, setOpen] = useState<number | 'new' | null>(null);
     const typed = useRef(false);
@@ -74,7 +61,7 @@ function Checks({ code, all, canRun, onChange }: { code: string; all: ProblemSol
         setOpen(next);
     };
     const checks = all.data.filter(s => !s.is_main);
-    const failed = (error: unknown) => { toast.error(apiErrorMessage(error, t('tryAgain'), tRestriction)); };
+    const failed = (error: unknown) => { toast.error(refusal(error)); };
     const runAll = useMutation({ mutationFn: () => problemSolutionsApi.run(code), onSuccess: onChange, onError: failed });
     const remove = useMutation({ mutationFn: (id: number) => problemSolutionsApi.remove(code, id), onSuccess: onChange, onError: failed });
     const askRemove = async (s: ProblemSolution) => { if (await confirm(t('removeConfirm', { name: s.name }))) remove.mutate(s.id); };

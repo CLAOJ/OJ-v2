@@ -3,15 +3,21 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import ProblemForm, { type ProblemFormData } from '@/components/admin/ProblemForm';
 
 jest.mock('next-intl', () => ({ useTranslations: () => Object.assign((key: string) => key, { has: () => true }), useLocale: () => 'vi' }));
-jest.mock('@/lib/api', () => ({ __esModule: true, default: { get: jest.fn(async (url: string) => ({
+jest.mock('@/lib/api', () => ({ __esModule: true, problemPdfApi: { getPdfUrl: () => '/pdf' }, default: { get: jest.fn(async (url: string) => ({
     data: { data: url === '/languages' ? [{ id: 1, name: 'C++17', key: 'CPP17' }, { id: 2, name: 'Python 3', key: 'PY3' }] : [] },
 })) } }));
+jest.mock('next/dynamic', () => () => () => null);
 jest.mock('@/components/common/Markdown', () => ({ __esModule: true, default: () => null }));
 jest.mock('@/components/common/MarkdownEditor', () => ({ __esModule: true, default: () => null }));
 jest.mock('@/components/ui/MathRenderer', () => ({ __esModule: true, default: () => null }));
 const mockConfirm = jest.fn(async () => true);
 jest.mock('@/components/providers/ConfirmProvider', () => ({ useConfirm: () => mockConfirm }));
 jest.mock('@/navigation', () => ({ Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a> }));
+
+// jsdom has none.
+Blob.prototype.text ??= function (this: Blob) {
+    return new Promise(resolve => { const r = new FileReader(); r.onload = () => resolve(r.result as string); r.readAsText(this); });
+};
 
 const data = { code: 'lop_', name: '', description: '' } as ProblemFormData;
 const show = async (props: object) => {
@@ -184,21 +190,134 @@ describe('the code of a new problem', () => {
     });
 });
 
-it('takes a new problem without text when its PDF follows', async () => {
+const pdf = (name = 'de.pdf', text = '%PDF-1.7') => new File([text], name);
+const input = () => document.querySelector<HTMLInputElement>('input[type=file]')!;
+const choose = (file: File) => act(async () => {
+    fireEvent.change(input(), { target: { files: [file] } });
+    await new Promise(done => setTimeout(done, 20)); // it is read
+});
+const kind = (name: 'text' | 'pdf') => fireEvent.click(screen.getByRole('radio', { name: `pdf.${name}` }));
+const submit = () => act(async () => { fireEvent.submit(document.querySelector('form')!); });
+
+it('takes a new problem without text when it has a PDF', async () => {
     const onSubmit = jest.fn(async () => {});
     await show({ onSubmit });
     fireEvent.change(document.getElementById('problem-name')!, { target: { value: 'A' } });
-    fireEvent.click(document.querySelector('[name=pdf_later]')!);
-    const save = () => act(async () => { fireEvent.submit(document.querySelector('form')!); });
-    await save();
-    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ description: '', pdf_later: true }), expect.anything());
+    kind('pdf');
+    await submit();
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(document.getElementById('problem-pdf')).toHaveAccessibleDescription('pdf.needed');
+    await choose(pdf('picture.pdf', 'PNG'));
+    expect(screen.getByText('notPdf')).toBeInTheDocument();
+    const large = pdf();
+    Object.defineProperty(large, 'size', { value: (20 << 20) + 1 });
+    await choose(large);
+    expect(screen.getByText('tooLarge')).toBeInTheDocument();
+    await choose(pdf());
+    expect(screen.getByText('de.pdf')).toBeInTheDocument();
+    await submit();
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ description: '', pdf_later: true }), expect.anything(), expect.objectContaining({ name: 'de.pdf', type: 'application/pdf' }));
 });
 
-it('offers no PDF for later to who could not upload it', async () => {
+it('offers no PDF to who could not upload it', async () => {
     await show({ canUploadPdf: false });
-    expect(document.querySelector('[name=pdf_later]')).toBeNull();
-    await act(async () => { fireEvent.submit(document.querySelector('form')!); });
+    expect(screen.queryByRole('radio')).toBeNull();
+    await submit();
     expect(document.getElementById('problem-story')).toHaveAccessibleDescription('statementRequiredNow');
+});
+
+describe('the PDF of a stored problem', () => {
+    const withPdf = { ...data, code: 'a', name: 'A', description: '', pdf_url: 'old.pdf', points: 2, time_limit: 1, memory_limit: 262144 };
+    const name = () => document.getElementById('problem-name') as HTMLInputElement;
+    const open = async (more: object = {}) => {
+        const steps: string[] = [];
+        const onPdf = jest.fn(async () => { steps.push('file'); return 'new.pdf'; });
+        const onSubmit = jest.fn(async () => { steps.push('fields'); });
+        await show({ initialData: { ...withPdf, ...more }, onPdf, onSubmit });
+        return { steps, onPdf, onSubmit };
+    };
+
+    it('goes with the rest, and first', async () => {
+        const { steps, onSubmit } = await open();
+        await choose(pdf());
+        fireEvent.change(name(), { target: { value: 'B' } });
+        await submit();
+        expect(steps).toEqual(['file', 'fields']);
+        // The address is stored already; sent again it would only do harm.
+        expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ pdf_url: 'new.pdf' }), expect.objectContaining({ pdf_url: 'new.pdf', name: 'A' }));
+        expect(screen.getByRole('button', { name: 'save' })).toBeDisabled();
+        await choose(pdf());
+        await submit();
+        expect(steps).toEqual(['file', 'fields', 'file']);
+    });
+
+    it('keeps what failed as unsaved', async () => {
+        const { steps, onPdf, onSubmit } = await open();
+        onPdf.mockRejectedValueOnce(new Error('offline'));
+        await choose(pdf());
+        fireEvent.change(name(), { target: { value: 'B' } });
+        await submit();
+        expect(onSubmit).not.toHaveBeenCalled();
+        expect(screen.getAllByText('pdf.notSent').length).toBeGreaterThan(0);
+        expect(screen.getByText('de.pdf')).toBeInTheDocument();
+
+        onSubmit.mockRejectedValueOnce(new Error('offline'));
+        await submit();
+        expect(screen.getByText('pdf.restNotSaved notSaved')).toBeInTheDocument();
+        expect(screen.queryByText('de.pdf')).toBeNull();
+        await submit();
+        expect(onPdf).toHaveBeenCalledTimes(2);
+        expect(steps).toEqual(['file', 'fields']);
+    });
+
+    it('goes only when text takes its place', async () => {
+        const { onSubmit } = await open();
+        kind('text');
+        expect(screen.getByText('pdf.goes')).toBeInTheDocument();
+        await submit();
+        expect(onSubmit).not.toHaveBeenCalled();
+        expect(document.getElementById('problem-story')).toHaveAccessibleDescription('pdf.textNeeded');
+        fireEvent.change(document.getElementById('problem-story')!, { target: { value: 'typed' } });
+        kind('pdf');
+        kind('text');
+        expect(document.getElementById('problem-story')).toHaveValue('typed');
+        await submit();
+        expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ description: 'typed', pdf_url: '' }), expect.objectContaining({ pdf_url: 'old.pdf' }));
+    });
+
+    it('that somebody else stored is not taken away', async () => {
+        const client = new QueryClient();
+        const onSubmit = jest.fn(async () => {});
+        const form = (pdfUrl: string) => <QueryClientProvider client={client}><ProblemForm initialData={{ ...withPdf, pdf_url: '', description: 'd' }} pdfUrl={pdfUrl} onSubmit={onSubmit} /></QueryClientProvider>;
+        const view = render(form(''));
+        await screen.findByLabelText('C++17');
+        view.rerender(form('theirs.pdf'));
+        expect(screen.getByRole('button', { name: 'save' })).toBeDisabled();
+        expect(screen.getByRole('radio', { name: 'pdf.pdf' })).toBeChecked();
+        fireEvent.change(name(), { target: { value: 'B' } });
+        await submit();
+        expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ pdf_url: 'theirs.pdf' }), expect.objectContaining({ pdf_url: 'theirs.pdf' }));
+    });
+
+    it('that was chosen stays when somebody else takes the stored one away', async () => {
+        const client = new QueryClient();
+        const form = (pdfUrl: string) => <QueryClientProvider client={client}><ProblemForm initialData={withPdf} pdfUrl={pdfUrl} onSubmit={jest.fn()} /></QueryClientProvider>;
+        const view = render(form('old.pdf'));
+        await screen.findByLabelText('C++17');
+        await choose(pdf());
+        view.rerender(form(''));
+        expect(screen.getByText('de.pdf')).toBeInTheDocument();
+    });
+
+    it('comes back with undo', async () => {
+        await open();
+        await choose(pdf());
+        kind('text');
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'undo' })); });
+        expect(screen.getByRole('radio', { name: 'pdf.pdf' })).toBeChecked();
+        expect(screen.getByText('current')).toBeInTheDocument();
+        expect(screen.queryByText('de.pdf')).toBeNull();
+    });
 });
 
 describe('the parts of a stored problem', () => {

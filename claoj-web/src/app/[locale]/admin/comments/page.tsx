@@ -36,6 +36,7 @@ import { EntityPicker } from '@/components/admin/EntityPicker';
 import { searchUsers } from '@/lib/adminSearch';
 import { commentUpdatePayload } from '@/lib/adminForms';
 import { apiErrorMessage } from '@/lib/api';
+import { Select } from '@/components/ui/Select';
 
 export default function CommentAdminPage() {
     const t = useTranslations('Admin');
@@ -214,10 +215,11 @@ export default function CommentAdminPage() {
                         className="pl-10"
                     />
                 </div>
-                <select
+                <Select
+                    aria-label={t('comments.typeFilter')}
                     value={pageTypeFilter}
                     onChange={(e) => setPageTypeFilter(e.target.value as typeof pageTypeFilter)}
-                    className="px-4 py-2 border rounded-lg bg-background max-sm:text-base"
+                    className="sm:w-48"
                 >
                     <option value="all">{t('comments.allTypesOption')}</option>
                     <option value="problem">{t('comments.problemCommentsOption')}</option>
@@ -225,16 +227,17 @@ export default function CommentAdminPage() {
                     <option value="contest">{t('comments.contestCommentsOption')}</option>
                     <option value="blog">{t('comments.blogCommentsOption')}</option>
                     <option value="lesson">{t('comments.lessonCommentsOption')}</option>
-                </select>
-                <select
+                </Select>
+                <Select
+                    aria-label={t('comments.stateFilter')}
                     value={hiddenFilter}
                     onChange={(e) => setHiddenFilter(e.target.value as typeof hiddenFilter)}
-                    className="px-4 py-2 border rounded-lg bg-background max-sm:text-base"
+                    className="sm:w-48"
                 >
                     <option value="all">{t('comments.allCommentsOption')}</option>
                     <option value="false">{t('comments.visibleOption')}</option>
                     <option value="true">{t('comments.hiddenOption')}</option>
-                </select>
+                </Select>
                 <Button type="submit">
                     <Filter className="h-4 w-4 mr-2" />
                     {t('comments.filterButton')}

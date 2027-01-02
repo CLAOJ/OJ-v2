@@ -28,6 +28,7 @@ import {
     Copy as CopyIcon
 } from 'lucide-react';
 import dayjs from 'dayjs';
+import { Select } from '@/components/ui/Select';
 
 const FILTER_KEYS = ['search', 'status', 'sort', 'order'] as const;
 const PAGE_SIZE = 50;
@@ -97,9 +98,9 @@ export default function AdminContestPage() {
                             onChange={(e) => setFilters({ search: e.target.value })}
                         />
                     </div>
-                    <select
+                    <Select
                         aria-label={t('contests.statusFilter')}
-                        className="h-10 px-3 rounded-xl bg-card border max-sm:text-base"
+                        className="sm:w-48"
                         value={filters.status ?? ''}
                         onChange={(e) => setFilters({ status: e.target.value })}
                     >
@@ -107,7 +108,7 @@ export default function AdminContestPage() {
                         <option value="upcoming">{t('contests.statusUpcoming')}</option>
                         <option value="ongoing">{t('contests.statusOngoing')}</option>
                         <option value="past">{t('contests.statusPast')}</option>
-                    </select>
+                    </Select>
                     <div className="flex gap-2">
                         <Link
                             href="/admin/contests/tags"

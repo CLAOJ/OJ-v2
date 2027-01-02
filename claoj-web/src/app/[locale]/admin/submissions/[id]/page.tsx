@@ -32,6 +32,7 @@ import {
     Lock,
     Archive,
 } from 'lucide-react';
+import { Select } from '@/components/ui/Select';
 
 const STATUS_CODES = ['QU', 'P', 'G', 'D', 'IE', 'CE', 'AB', 'SB'];
 const RESULT_CODES = VERDICT_CODES;
@@ -251,25 +252,25 @@ export default function AdminSubmissionDetailPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                     <label className="flex flex-col gap-1 text-xs text-muted-foreground">
                         {t('submissionDetail.language')}
-                        <select className={field} value={values.language_id} onChange={e => set('language_id', Number(e.target.value))}>
+                        <Select className="sm:h-9" value={values.language_id} onChange={e => set('language_id', Number(e.target.value))}>
                             {languages?.map(l => <option key={l.id} value={l.id}>{l.name} ({l.key})</option>)}
                             {!languages?.some(l => l.id === values.language_id) && (
                                 <option value={values.language_id}>{sub.language_name}</option>
                             )}
-                        </select>
+                        </Select>
                     </label>
                     <label className="flex flex-col gap-1 text-xs text-muted-foreground">
                         {t('submissionDetail.status')}
-                        <select className={field} value={values.status} onChange={e => set('status', e.target.value)}>
+                        <Select className="sm:h-9" value={values.status} onChange={e => set('status', e.target.value)}>
                             {STATUS_CODES.map(code => <option key={code} value={code}>{code}</option>)}
-                        </select>
+                        </Select>
                     </label>
                     <label className="flex flex-col gap-1 text-xs text-muted-foreground">
                         {t('submissionDetail.result')}
-                        <select className={field} value={values.result} onChange={e => set('result', e.target.value)}>
+                        <Select className="sm:h-9" value={values.result} onChange={e => set('result', e.target.value)}>
                             <option value="">{t('submissionDetail.noResult')}</option>
                             {RESULT_CODES.map(code => <option key={code} value={code}>{code}</option>)}
-                        </select>
+                        </Select>
                     </label>
                     <label className="flex flex-col gap-1 text-xs text-muted-foreground">
                         {t('submissionDetail.points')}

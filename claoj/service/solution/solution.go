@@ -215,7 +215,9 @@ func dropRuns(tx *gorm.DB, solutionIDs ...uint) ([]uint, error) {
 // last ones. Codes in a language that is not allowed are left out. The caller queues
 // the started runs and takes the replaced ones from the judges.
 func Start(p models.Problem, ids []uint) (started, replaced []uint, err error) {
-	err = db.DB.Transaction(func(tx *gorm.DB) error {
+	// Again after a deadlock: first runs of several problems at once lock the same gap.
+	err = db.InTx(db.DB, func(tx *gorm.DB) error {
+		started, replaced = nil, nil
 		q := tx.Clauses(lock).Omit("source").Where("problem_id = ?", p.ID)
 		if len(ids) > 0 {
 			q = q.Where("id IN ?", ids)
@@ -267,11 +269,12 @@ type present struct {
 	allowed map[pair]bool // languages that take text
 	any     map[uint]bool // the problem allows languages, if only such as take files
 	own     map[pair]Limits
-	tests   map[string]string // by problem code, read when needed
+	tests   map[string]string // by version and problem code, read when needed
+	lost    map[string]bool   // by problem code: the judges do not have the tests as they are saved
 }
 
 func look(tx *gorm.DB, problems []models.Problem) (*present, error) {
-	now := &present{map[pair]bool{}, map[uint]bool{}, map[pair]Limits{}, map[string]string{}}
+	now := &present{map[pair]bool{}, map[uint]bool{}, map[pair]Limits{}, map[string]string{}, map[string]bool{}}
 	ids := make([]uint, len(problems))
 	for i, p := range problems {
 		ids[i] = p.ID
@@ -310,14 +313,38 @@ func (now *present) limits(p *models.Problem, language uint) Limits {
 // fingerprint changes with everything a result depends on, except the code itself:
 // Update takes the fingerprint away from the run when that changes.
 func (now *present) fingerprint(p *models.Problem, language uint) string {
-	tests, ok := now.tests[p.Code]
+	return fingerprint2 + now.sum(p, language, fingerprint2, problemdata.Fingerprint)[:64-len(fingerprint2)]
+}
+
+// fingerprint2 starts the fingerprints that go by what files hold. Those from before
+// have no such start and go by the time of writing.
+const fingerprint2 = "2:"
+
+func (now *present) sum(p *models.Problem, language uint, version string, read func(string) string) string {
+	tests, ok := now.tests[version+p.Code]
 	if !ok {
-		tests = problemdata.Fingerprint(p.Code)
-		now.tests[p.Code] = tests
+		tests = read(p.Code)
+		now.tests[version+p.Code] = tests
 	}
 	l := now.limits(p, language)
 	sum := sha256.Sum256(fmt.Appendf(nil, "%d %v %d %s", language, l.Time, l.Memory, tests))
 	return hex.EncodeToString(sum[:])
+}
+
+// counts tells whether a run was made with what the problem is now.
+func (now *present) counts(p *models.Problem, language uint, run *Run) bool {
+	lost, ok := now.lost[p.Code]
+	if !ok {
+		lost = problemdata.SyncError(p.Code) != ""
+		now.lost[p.Code] = lost
+	}
+	switch {
+	case lost:
+		return false
+	case strings.HasPrefix(run.Fingerprint, fingerprint2):
+		return run.Fingerprint == now.fingerprint(p, language)
+	}
+	return run.Fingerprint == now.sum(p, language, "", problemdata.OldFingerprint)
 }
 
 func (now *present) state(p *models.Problem, s *models.ProblemSolution, run *Run) string {
@@ -328,7 +355,7 @@ func (now *present) state(p *models.Problem, s *models.ProblemSolution, run *Run
 		return StateNew
 	case run.FinishedAt == nil:
 		return StateRunning
-	case run.Fingerprint != now.fingerprint(p, s.LanguageID):
+	case !now.counts(p, s.LanguageID, run):
 		return StateOutdated
 	case run.does(s.Expected):
 		return StateOK
@@ -483,6 +510,29 @@ func SampleStates(problems []models.Problem) (map[uint]string, error) {
 		states[p.ID] = now.state(p, &codes[i], runs[codes[i].ID])
 	}
 	return states, nil
+}
+
+// FailedChecks names the check codes of a problem that did not do what is expected of them.
+func FailedChecks(p models.Problem) ([]string, error) {
+	failed := []string{}
+	var codes []models.ProblemSolution
+	if err := db.DB.Omit("source").Where("problem_id = ? AND is_main = ?", p.ID, false).Order("id").Find(&codes).Error; err != nil || len(codes) == 0 {
+		return failed, err
+	}
+	now, err := look(db.DB, []models.Problem{p})
+	if err != nil {
+		return nil, err
+	}
+	runs, err := lastRuns(codes)
+	if err != nil {
+		return nil, err
+	}
+	for _, s := range codes {
+		if now.state(&p, &s, runs[s.ID]) == StateFailed {
+			failed = append(failed, s.Name)
+		}
+	}
+	return failed, nil
 }
 
 // Judged is what a judge needs for a run.

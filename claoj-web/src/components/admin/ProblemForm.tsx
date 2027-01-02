@@ -20,7 +20,7 @@ import { FormErrorList, type FormErrorEntry } from './FormErrorList';
 import { AudienceFields, type PeopleOptions } from './problem-steps/AudienceFields';
 import { PartHead } from './problem-steps/Fold';
 import { SettingsFields } from './problem-steps/SettingsFields';
-import { StatementFields } from './problem-steps/StatementFields';
+import { StatementFields, type StatementKind } from './problem-steps/StatementFields';
 
 export interface ProblemFormData {
     code: string;
@@ -72,8 +72,13 @@ export interface ProblemFormProps {
     initialAuthors?: EntityOption[];
     /** Chips for users/organizations already linked to the problem. */
     initialOptions?: PeopleOptions;
-    /** Rejects when it was not saved: the form shows why. `saved` holds the values the form was opened with, or last saved. */
-    onSubmit: (data: ProblemFormData, saved: ProblemFormData) => Promise<void>;
+    /**
+     * Rejects when it was not saved: the form shows why. `saved` holds the values the form was
+     * opened with, or last saved. A new problem gets its `file` once it is there.
+     */
+    onSubmit: (data: ProblemFormData, saved: ProblemFormData, file?: File) => Promise<void>;
+    /** Stores the PDF of a stored problem, and gives its pdf_url. */
+    onPdf?: (file: File) => Promise<string>;
     isLoading?: boolean;
     /** False for who may create a problem but not edit it: a PDF could not follow. */
     canUploadPdf?: boolean;
@@ -94,8 +99,7 @@ export interface ProblemFormProps {
     onDirty?: (dirty: boolean) => void;
     /** Solvers can see it: taking its last language asks first. */
     isPublic?: boolean;
-    /** The upload of the statement as a PDF, and the name of the stored one. */
-    pdf?: ReactNode;
+    /** The pdf_url as it is stored now: others may change it. */
     pdfUrl?: string;
     /** What stands in a part above the fields of this form. */
     children?: ReactNode;
@@ -111,8 +115,8 @@ const FIELD_LABELS: Record<FormField, string> = {
 };
 const FIELD_IDS: Record<FormField, string[]> = {
     code: ['problem-code'], name: ['problem-name'],
-    // Which box there is depends on the mode of the editor; the preview has none.
-    description: ['problem-story', 'problem-description', 'problem-statement'],
+    // Which box there is depends on the kind of the statement and the mode of the editor; the preview has none.
+    description: ['problem-pdf', 'problem-story', 'problem-description', 'problem-statement'],
     points: ['problem-points'], time_limit: ['problem-time-limit'], memory_limit: ['problem-memory-limit'],
     source: ['problem-source'], date: ['publish-date'], og_image: ['problem-og-image'], pdf_url: ['pdf-url'],
     language_limits: [], // the box that is wrong, see below
@@ -127,8 +131,8 @@ const useList = <T,>(key: string, load: () => Promise<T[]>) => useQuery({ queryK
 const publicList = (path: string) => async () => (await api.get(path)).data.data;
 
 export default function ProblemForm({
-    initialData, initialAuthors, initialOptions, onSubmit, isLoading, draftOnly, organizationOnly, canUploadPdf = true,
-    editing = !!initialData?.code, canManageByHand, actions, part, onPart, onContinue, onDirty, isPublic, pdf, pdfUrl, children,
+    initialData, initialAuthors, initialOptions, onSubmit, onPdf, isLoading, draftOnly, organizationOnly, canUploadPdf = true,
+    editing = !!initialData?.code, canManageByHand, actions, part, onPart, onContinue, onDirty, isPublic, pdfUrl, children,
 }: ProblemFormProps) {
     const t = useTranslations('Admin.problemForm');
     const tSteps = useTranslations('Admin.problemSteps');
@@ -147,7 +151,6 @@ export default function ProblemForm({
             memory_limit: (initialData?.memory_limit ?? 262144) / 1024,
             is_manually_managed: false,
             pdf_url: initialData?.pdf_url || '',
-            pdf_later: false,
             group_id: initialData?.group_id,
             type_ids: initialData?.type_ids ?? [],
             author_ids: initialData?.author_ids ?? initialAuthors?.map(a => a.id) ?? [],
@@ -169,7 +172,7 @@ export default function ProblemForm({
             language_limits: initialData?.language_limits ?? {},
         }
     });
-    const { register, handleSubmit, formState: { errors, isSubmitted }, setValue, setError, getValues, reset, watch } = form;
+    const { register, handleSubmit, formState: { errors, isSubmitted }, setValue, setError, trigger, getValues, reset, watch } = form;
 
     // Problem taxonomy is read from the public /problem-groups and
     // /problem-types lists: the admin lists are staff-only, and organization
@@ -197,7 +200,17 @@ export default function ProblemForm({
         setSaved(was => ({ ...was, allowed_lang_ids }));
     }, [languages, setValue]);
 
-    // A PDF is stored at once, apart from this form.
+    // Until somebody picks one it follows what is stored, which others may change.
+    const [picked, setPicked] = useState<StatementKind | null>(null);
+    const kind = picked ?? (saved.pdf_url ? 'pdf' : 'text');
+    const [file, setFile] = useState<File | null>(null);
+    const [sending, setSending] = useState(false);
+    const busy = isLoading || sending;
+    /** What is to be stored: text that was written takes the place of the PDF. */
+    const chosen = kind === 'pdf' ? file : null;
+    const toStore = (values: ProblemFormData) => ({ ...inKb(values), pdf_url: kind === 'pdf' ? values.pdf_url : '' });
+
+    // Somebody else, or this form, stored another one.
     useEffect(() => {
         if (pdfUrl === undefined) return;
         setValue('pdf_url', pdfUrl);
@@ -205,14 +218,15 @@ export default function ProblemForm({
     }, [pdfUrl, setValue]);
 
     // By value: a field that is typed back to what it was is no change.
-    const dirty = Object.keys(problemFormToUpdate(inKb(watch()), saved)).length > 0;
+    const dirty = !!chosen || Object.keys(problemFormToUpdate(toStore(watch()), saved)).length > 0;
     useLeaveGuard(dirty && !isLoading, tSteps('leave'));
     useEffect(() => onDirty?.(dirty), [dirty, onDirty]);
 
     const goOn = useRef(false);
     /** Whether the values are stored, under the same code. */
     const submit = async (values: ProblemFormData, publishing = false): Promise<boolean> => {
-        const data = inKb(values);
+        let data = toStore(values);
+        let before = saved;
         const then = goOn.current ? onContinue : undefined;
         goOn.current = false;
         if (editing && !dirty) {
@@ -221,17 +235,41 @@ export default function ProblemForm({
         }
         if (isPublic && saved.allowed_lang_ids?.length && !data.allowed_lang_ids?.length
             && !(await confirm(tSteps('lastLanguage'), { variant: 'danger' }))) return false;
+        if (editing && chosen && onPdf) {
+            // The file first: a public problem is never without a statement.
+            setSending(true);
+            try {
+                const pdf_url = await onPdf(chosen);
+                data = { ...data, pdf_url };
+                before = { ...before, pdf_url };
+                setValue('pdf_url', pdf_url);
+                setSaved(before);
+                setFile(null);
+            } catch (error) {
+                setError('description', { type: 'server', message: problemRefusal(error, t, t('pdf.notSent')).message });
+                setAttempt(n => n + 1);
+                return false;
+            } finally {
+                setSending(false);
+            }
+        }
         try {
-            await onSubmit(data, saved);
+            if (!editing) await onSubmit({ ...data, pdf_later: !!chosen }, before, chosen ?? undefined);
+            else if (Object.keys(problemFormToUpdate(data, before)).length > 0) await onSubmit(data, before);
+            else toast.success(t('pdf.saved'));
         } catch (error) {
             // What was typed is still to be saved.
-            const { field, message } = problemRefusal(error, t, t('notSaved'));
+            const refusal = problemRefusal(error, t, t('notSaved'));
+            const field = refusal.field;
+            const message = editing && chosen ? `${t('pdf.restNotSaved')} ${refusal.message}` : refusal.message;
             setFilesExist((error as { response?: { data?: { code?: string } } }).response?.data?.code === 'code_files');
             setError(field ?? 'root.server', { type: 'server', message });
             setAttempt(n => n + 1);
             return false;
         }
         setSaved(data);
+        setPicked(null);
+        setValue('pdf_url', data.pdf_url);
         if (data.code !== saved.code) { // the page moves to the new address
             if (publishing) toast.info(tSteps('movedNotPublished'));
             return false;
@@ -253,16 +291,23 @@ export default function ProblemForm({
     const undo = () => {
         reset({ ...saved, memory_limit: saved.memory_limit / 1024 });
         setOpened(n => n + 1);
+        setFile(null);
+        setPicked(null);
     };
     const [opened, setOpened] = useState(0); // the editor of the statement splits its text only once
 
     // These are not inputs that the form library reads itself.
     register('description', {
         validate: (text, all) => {
-            if (text.trim() || all.pdf_url || all.pdf_later || (editing && text === saved.description)) return true;
-            return t(editing ? 'statementRequiredEdit' : canUploadPdf ? 'statementRequired' : 'statementRequiredNow');
+            if (kind === 'pdf') return !!file || !!all.pdf_url || t('pdf.needed');
+            if (text.trim() || (editing && !saved.pdf_url && text === saved.description)) return true;
+            return t(saved.pdf_url ? 'pdf.textNeeded' : 'statementRequiredNow');
         },
     });
+    useEffect(() => {
+        if (isSubmitted) void trigger('description');
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- after a submit it would take away what the server said
+    }, [kind, file]);
     register('date', {
         validate: () => !(document.getElementById('publish-date') as HTMLInputElement | null)?.validity?.badInput || t('dateInvalid'),
     });
@@ -298,12 +343,16 @@ export default function ProblemForm({
         const onKey = (e: KeyboardEvent) => {
             if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== 's') return;
             e.preventDefault();
-            if (!isLoading) formRef.current?.requestSubmit();
+            if (!busy) formRef.current?.requestSubmit();
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [part, isLoading]);
+    }, [part, busy]);
 
+    // The stored PDF is large: it is read once its part is opened.
+    const statementOpen = !part || part === 'statement';
+    const [seen, setSeen] = useState(statementOpen);
+    if (statementOpen && !seen) setSeen(true);
     const ofForm = !part || part === 'statement' || part === 'settings' || part === 'publish';
     const head = (which: Part) => part === which && editing && <PartHead title={tSteps(`parts.${which}`)} purpose={tSteps(`purpose.${which}`)} />;
     return (
@@ -317,7 +366,7 @@ export default function ProblemForm({
             )}
             {children}
             <form id="problem-form" ref={formRef} noValidate onSubmit={handleSubmit(async values => { await submit(values); }, refused)}>
-                <div hidden={!!part && part !== 'statement'} className="space-y-4">
+                <div hidden={!statementOpen} className="space-y-4">
                     {head('statement')}
                     <StatementFields
                         key={opened}
@@ -325,13 +374,18 @@ export default function ProblemForm({
                         editing={editing}
                         savedCode={editing ? saved.code : undefined}
                         codeFixed={draftOnly}
-                        offerPdfLater={!editing && canUploadPdf}
+                        mayChoose={canUploadPdf}
+                        kind={kind}
+                        onKind={setPicked}
+                        shown={seen}
+                        file={file}
+                        onFile={next => { setFile(next); setPicked('pdf'); }}
+                        savedPdf={!!saved.pdf_url}
                         markdownOnly={!!initialData?.is_full_markup}
                         staff={!draftOnly && !organizationOnly}
                         more={!draftOnly && (editing || !part)}
                         onNameTyped={onNameTyped}
                         onCodeTyped={onCodeTyped}
-                        pdf={pdf}
                     />
                 </div>
                 <div hidden={!!part && part !== 'settings'} className={part ? 'space-y-4' : 'mt-4 space-y-4'}>
@@ -357,18 +411,18 @@ export default function ProblemForm({
 
             {(!editing || dirty || ofForm || onContinue) && (
                 <div className="sticky bottom-0 z-20 -mx-1 flex flex-wrap items-center justify-end gap-x-3 gap-y-2 border-t bg-background px-1 py-3">
-                    <p role="status" className="min-w-0 flex-1 text-sm text-muted-foreground max-sm:basis-full">{editing && dirty ? tSteps('unsaved') : ''}</p>
+                    <p role="status" className="min-w-0 flex-1 text-sm text-muted-foreground max-sm:basis-full">{sending ? t('pdf.sending') : editing && dirty ? tSteps('unsaved') : ''}</p>
                     {editing && dirty && (
-                        <button type="button" onClick={undo} disabled={isLoading} className="min-h-10 rounded-lg px-3 text-sm font-medium hover:bg-muted disabled:opacity-50">{tSteps('undo')}</button>
+                        <button type="button" onClick={undo} disabled={busy} className="min-h-10 rounded-lg px-3 text-sm font-medium hover:bg-muted disabled:opacity-50">{tSteps('undo')}</button>
                     )}
                     {(!editing || dirty || ofForm) && (
                         <button
                             type="submit"
                             form="problem-form"
-                            disabled={isLoading || (editing && !dirty)}
+                            disabled={busy || (editing && !dirty)}
                             className={`inline-flex min-h-10 items-center gap-2 rounded-lg px-5 text-sm font-medium transition-colors disabled:opacity-50 ${editing && onContinue ? 'border hover:bg-muted' : 'bg-primary text-primary-foreground hover:bg-primary/90'}`}
                         >
-                            {isLoading && <Loader2 size={16} aria-hidden className="animate-spin" />}
+                            {busy && <Loader2 size={16} aria-hidden className="animate-spin" />}
                             {editing ? tSteps('save') : part ? tSteps('createNext') : t('submitCreate')}
                         </button>
                     )}
@@ -377,7 +431,7 @@ export default function ProblemForm({
                             type={dirty ? 'submit' : 'button'}
                             form="problem-form"
                             onClick={() => { if (dirty) goOn.current = true; else onContinue(); }}
-                            disabled={isLoading}
+                            disabled={busy}
                             className="min-h-10 rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
                         >
                             {tSteps(dirty ? 'saveNext' : 'goOn')}

@@ -47,6 +47,7 @@ import { useDebounce } from '@/hooks/useDebounce';
 import { useSeededDraft } from '@/hooks/useSeededDraft';
 import { apiErrorMessage } from '@/lib/apiError';
 import type { ApiError } from '@/lib/api';
+import { Select } from '@/components/ui/Select';
 
 dayjs.extend(relativeTime);
 
@@ -127,16 +128,16 @@ function TicketDetailsForm({ ticket, onSaved }: { ticket: AdminTicketDetail; onS
                 />
                 <div className="space-y-2">
                     <label htmlFor="ticket-linked-type" className="text-sm font-medium text-muted-foreground block">{t('linkedItemLabel')}</label>
-                    <select
+                    <Select
                         id="ticket-linked-type"
                         value={linkedType}
                         onChange={(e) => setLinkedType(e.target.value as 'problem' | 'contest' | '')}
-                        className="w-full h-11 sm:h-9 px-3 rounded-md border bg-card text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-ring/40"
+                        className="sm:h-9"
                     >
                         <option value="">{t('linkedNoneOption')}</option>
                         <option value="problem">{t('linkedProblemOption')}</option>
                         <option value="contest">{t('linkedContestOption')}</option>
-                    </select>
+                    </Select>
                     {linkedType !== '' && (
                         <EntityPicker
                             id="ticket-linked-item"

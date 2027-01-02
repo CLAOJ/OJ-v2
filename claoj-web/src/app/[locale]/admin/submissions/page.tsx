@@ -29,6 +29,7 @@ import { getStatusVariant, cn } from '@/lib/utils';
 import { formatMemoryMb } from '@/lib/submissionDetail';
 import { VERDICT_CODES } from '@/lib/submissionStatus';
 import { apiErrorMessage } from '@/lib/api';
+import { Select } from '@/components/ui/Select';
 
 const FILTER_KEYS = ['user', 'problem', 'result', 'status', 'language'] as const;
 const PAGE_SIZE = 50;
@@ -333,28 +334,26 @@ export default function AdminSubmissionPage() {
 
                 <div className="space-y-2">
                     <label htmlFor="admin-sub-status" className="text-xs font-medium text-muted-foreground ml-1">{t('submissions.statusLabel')}</label>
-                    <select
+                    <Select
                         id="admin-sub-status"
-                        className="w-full h-10 px-3 rounded-xl bg-muted/30 border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                         value={filters.status ?? ''}
                         onChange={(e) => setFilters({ status: e.target.value })}
                     >
                         <option value="">{t('submissions.allStatusesOption')}</option>
                         {statuses.map(s => <option key={s} value={s}>{s}</option>)}
-                    </select>
+                    </Select>
                 </div>
 
                 <div className="space-y-2">
                     <label htmlFor="admin-sub-result" className="text-xs font-medium text-muted-foreground ml-1">{t('submissions.resultLabel')}</label>
-                    <select
+                    <Select
                         id="admin-sub-result"
-                        className="w-full h-10 px-3 rounded-xl bg-muted/30 border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                         value={filters.result ?? ''}
                         onChange={(e) => setFilters({ result: e.target.value })}
                     >
                         <option value="">{t('submissions.allResultsOption')}</option>
                         {results.map(r => <option key={r} value={r}>{r}</option>)}
-                    </select>
+                    </Select>
                 </div>
 
                 <div className="space-y-2">

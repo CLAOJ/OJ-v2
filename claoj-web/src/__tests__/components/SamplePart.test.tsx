@@ -39,6 +39,7 @@ let client: QueryClient;
 // Until nothing is on its way, however busy the computer is.
 const settle = () => act(async () => {
     do await new Promise(done => setTimeout(done, 5)); while (client.isFetching() || client.isMutating());
+    await new Promise(done => setTimeout(done, 5)); // the last answer reaches the page in a tick of its own
 });
 async function show(problem: Partial<AdminProblemDetail> = {}, ...data: ProblemSolution[]) {
     api.list.mockResolvedValue(answer(...data));

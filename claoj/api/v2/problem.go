@@ -765,21 +765,11 @@ func ProblemStatementPDF(c *gin.Context) {
 		return
 	}
 
-	// Check file size (limit to 10MB)
-	if fileInfo.Size() > 10*1024*1024 {
+	if fileInfo.Size() > storage.MaxPDFBytes {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "PDF file too large"})
 		return
 	}
-
-	// Read and serve file
-	content, err := os.ReadFile(cleanPath)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to read PDF file"})
-		return
-	}
-
 	c.Header("Content-Type", "application/pdf")
 	c.Header("Content-Disposition", "inline; filename=\""+filepath.Base(cleanPath)+"\"")
-	c.Header("Content-Length", strconv.Itoa(len(content)))
-	c.Data(http.StatusOK, "application/pdf", content)
+	c.File(cleanPath)
 }
