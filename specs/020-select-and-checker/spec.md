@@ -1,6 +1,6 @@
-# Feature Specification: Select Boxes, Checker Settings and Judging Again after Tests Change
+# Feature Specification: Select Boxes, Checker Settings, Judging Again after Tests Change, and PDF Statements
 
-**Feature Branch**: `acsfid/select-and-checker`, on top of `acsfid/polygon-import` (spec 019)
+**Feature Branch**: `acsfid/select-and-checker`, from `main` with spec 019
 
 **Created**: 2027-01-02
 
@@ -10,7 +10,9 @@
 
 Added by the user on 2027-01-02, condensed: "When the set of tests is changed and saved, the sample code has to be run again and verified; otherwise there is a warning."
 
-Setters choose a checker by names such as `rstripped`, and give its language and kind by typing JSON from memory. A typing mistake shows only when solutions end in a system error. On the whole site about 90 select boxes come in several shapes, and their lists are drawn by the operating system: no colours of the site, no dark mode, no effect.
+Added by the user on 2027-01-02, condensed: "Repair how a statement is given as a PDF. A box to tick now and a file to upload later is very inconvenient."
+
+Setters choose a checker by names such as `rstripped`, and give its language and kind by typing JSON from memory. A typing mistake shows only when solutions end in a system error. On the whole site 95 select boxes come in several shapes, and their lists are drawn by the operating system: no colours of the site, no dark mode, no effect.
 
 **Terms**
 
@@ -30,6 +32,11 @@ Setters choose a checker by names such as `rstripped`, and give its language and
 - Q: How are the select boxes renewed? → A: One kind for the whole site. A ready template from the web may be used; only if none fits is one made here.
 - Q: Does this change how the sample code is edited and saved? → A: No. The user added it and took it out again on the same day.
 - Q: What happens when the tests change after the sample code was judged? → A: The sample code has to be judged again. Until it is and passes, a warning stays. The setter starts it with one press; it does not start by itself, because tests are often changed several times in a row.
+- Q: The sample code passes again, but a check code does not do what is expected. What happens to the warning? → A: The warning about judging again goes away, and one of its own names the check codes concerned.
+- Q: How is a PDF statement given? → A: At the top of the statement the setter chooses "Soạn trên web" or "File PDF". The file is chosen or dropped there, also for a new problem, and is sent with "Tạo bài và tiếp tục" or "Lưu".
+- Q: May a problem with a PDF also have text? → A: Yes, if the setter wants, folded under the PDF: examples and notes.
+- Q: What happens to the field for the address of a PDF? → A: It moves under "Nâng cao" there, for site staff as today.
+- Q: Is a PDF turned into Markdown? → A: No. It was looked into and left out by the user.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -47,7 +54,7 @@ A setter with a Polygon checker chooses "Chương trình của bạn", C++17 and
 2. **Given** "Chương trình của bạn", **Then** language and kind are select boxes, and the file field stands with them.
 3. **Given** a chosen file ending in `.py`, **Then** the language is Python and cannot be changed, and kind is not asked.
 4. **Given** a chosen file whose ending does not fit the chosen language, **Then** the language changes to one that fits, and the page says so.
-5. **Given** a comparison of real numbers, **Then** the number of decimal places has a field of its own, with 6 when nothing is set; "sorted" offers lines or words; "identical" offers whether wrong spacing is named.
+5. **Given** a comparison of real numbers, **Then** the number of decimal places has a field of its own, with 6 when nothing is set; "sorted" offers lines or words; "identical" offers whether wrong spacing is named; "rstripped" offers to ignore empty lines.
 6. **Given** an interactor, **Then** language and kind are chosen in the same way.
 7. **Given** nothing changed, **Then** the save button is inactive; **Given** unsaved changes, **When** the setter leaves the problem, **Then** they are asked, as in the other parts.
 
@@ -101,17 +108,44 @@ A setter replaces tests of a problem whose sample code had passed. The page says
 
 1. **Given** a sample code that passed, **When** a change of the tests is saved, **Then** the warning says at once, without loading the page again, that the tests changed and the sample code has to be judged again, and the part "Code mẫu" no longer shows "Đạt".
 2. **Given** this warning, **Then** it has the button "Chấm lại", which judges the sample code and all check codes without leaving the part that is open.
-3. **Given** judging runs, **Then** the warning says so. **When** all codes do what is expected, **Then** it goes away. **When** the sample code does not pass, **Then** the warning names the result and leads to the code.
+3. **Given** judging runs, **Then** the warning says so. **When** all codes do what is expected, **Then** it goes away. **When** the sample code does not pass, **Then** the warning names the result and leads to the code. **When** the sample code passes and a check code does not do what is expected, **Then** another warning takes its place, which names these check codes and leads to them.
 4. **Given** the setter does not judge again, **Then** the warning stays on every part of the problem, also after leaving and coming back.
 5. **Given** the warning, **When** the setter makes the problem public, **Then** they are asked once, with the reason. A public problem stays public and shows the warning to its editors only.
 6. **Given** a problem without a sample code, **Then** the present warning about that stays, without "Chấm lại".
 
+### User Story 5 - Giving the statement as a PDF in one go (Priority: P1)
+
+A setter has the statement as a PDF. They type the name, choose "File PDF", drop the file, see its pages and create the problem. The statement is there.
+
+**Why this priority**: today it takes a tick, a created problem, another page, a folded section and two more presses, and a new file can only come after the old one was deleted, so that solvers of a public problem see none meanwhile.
+
+**Independent Test**: Create a problem from a PDF; replace the file of a public problem; go back to written text; and do each once with the connection cut during the upload.
+
+**Acceptance Scenarios**:
+
+1. **Given** a new problem, **Then** the statement starts with the choice "Soạn trên web" or "File PDF", and there is no box to tick.
+2. **Given** "File PDF", **Then** the boxes for writing make room for a field to choose or drop one file. **When** a file is chosen, **Then** its name, size and pages are shown, with "Thay file" and "Bỏ file".
+3. **Given** a chosen file, **When** the setter presses "Tạo bài và tiếp tục", **Then** the problem is made with its PDF, and the next part opens.
+4. **Given** the problem was made and the upload failed, **Then** the page says both, keeps the file, and offers to send it again without typing anything again.
+5. **Given** a problem with a PDF, **When** the setter chooses another file and saves, **Then** the new one takes the place of the old one, and at no moment is there none.
+6. **Given** text that was typed, **When** the setter changes between the two kinds, **Then** nothing typed or chosen is lost before saving.
+7. **Given** "File PDF", **Then** "Ví dụ và ghi chú thêm" is folded under the file and not required; what it holds is shown to solvers with the PDF, as today.
+8. **Given** a problem with a PDF, **When** the setter chooses "Soạn trên web", **Then** the page says that the PDF goes away with saving, and saving needs written text.
+9. **Given** a file that is no PDF or too large, **Then** the page says so as soon as it is chosen.
+
 ### Edge Cases
 
+- A problem that has a PDF and text today opens with "File PDF", with both unchanged, and the folded part says that there is text.
+- Only the PDF was changed: "Lưu" is active, and leaving the page asks first.
+- Saving the other fields works and the upload fails, or the other way round: the page says which, and "Lưu" sends only what is missing.
+- A PDF with a password, or one that the browser cannot draw: it can still be used, and the page says that there is no preview.
+- Who may create a problem but not edit it gets only "Soạn trên web", as today.
+- Full-markup problems, problems of an organization and drafts of a suggester: the same choice, within what each may do today.
 - Tests change while the sample code is being judged: the result of that run does not count, and the warning stays.
 - Several changes in a row: one warning, and one judging at the end is enough.
 - A change that is undone, so that tests and checker are as they were when the code was judged: the old result counts again.
 - All tests are deleted: the missing tests are what the page speaks of; "Chấm lại" is not offered.
+- The changed tests were saved but could not be handed to the judges: the old result does not count; "Chấm lại" hands them over first, and says so when that fails.
 - No judge is free or judging cannot start: the page says so, and the warning stays.
 
 - A value that is stored and no longer offered, such as an old language: shown as chosen with "(không còn hỗ trợ)", kept until another is chosen.
@@ -155,10 +189,22 @@ A setter replaces tests of a problem whose sample code had passed. The page says
 - **FR-018**: The warning MUST appear as soon as the change is saved, and MUST stay until the sample code passes with the present tests.
 - **FR-019**: The warning MUST offer "Chấm lại" in place, for the sample code and all check codes together. Who may press it is who may judge them today.
 - **FR-020**: The warning MUST NOT prevent saving or publishing; publishing MUST ask once. It MUST reach only those who may edit the problem.
+- **FR-021**: When the sample code passes and check codes do not do what is expected, a warning of its own MUST name them, under the same rules as FR-020.
+
+**PDF statement**
+
+- **FR-022**: The kind of statement MUST be one choice at the top of the statement, the same for a new and an existing problem, and it MUST start with the kind the problem has.
+- **FR-023**: Creating a problem with a PDF MUST take no more steps than creating one with text. A problem whose upload failed MUST stay, hidden, and MUST NOT count as having a statement.
+- **FR-024**: Replacing a PDF MUST NOT leave the problem without one at any moment, and a failed upload MUST leave the old one in place.
+- **FR-025**: A PDF MUST be changed and removed only by saving, and unsaved changes of it MUST be treated like those of every other field.
+- **FR-026**: The chosen file MUST be checked for kind and size before it is sent, and the server MUST check both again.
+- **FR-027**: A PDF and text together MUST stay possible, and no present problem MAY lose either.
+- **FR-028**: The field for the address of a PDF MUST be under "Nâng cao", for those who have it today.
 
 ### Key Entities
 
 - **Checker setting**: type, language, kind, options, unknown options, file.
+- **Statement**: written text, a PDF, or a PDF with text.
 - **Select box**: label, values in groups or not, choice, placeholder, states (disabled, in error, loading).
 
 ## Success Criteria *(mandatory)*
@@ -167,17 +213,20 @@ A setter replaces tests of a problem whose sample code had passed. The page says
 
 - **SC-001**: A setter sets a testlib checker for a new problem in at most four choices besides picking the file, without typing.
 - **SC-002**: Every checker setting of the existing problems is the same for the judges after opening and saving without a change.
-- **SC-003**: All of about 90 select boxes of the site use the one kind, and none remains outside it.
+- **SC-003**: All 95 select boxes of the site use the one kind, and none remains outside it.
 - **SC-004**: Every select box can be used from start to end with the keyboard alone.
 - **SC-005**: In current Chrome, Edge and Safari, on computers and phones, lists show the look of the site; in any other current browser choosing works.
 - **SC-006**: Pages with select boxes do not open noticeably later: at most 100 ms more on a mid-range phone.
 - **SC-007**: After any change of the tests, a setter has the sample code judged again with one press from where they are.
 - **SC-008**: In no case does a page show "Đạt" for a sample code that was not judged with the present tests.
+- **SC-009**: A setter makes a problem from a PDF on one page, with one press after choosing the file.
+- **SC-010**: While the PDF of a public problem is replaced, every request for the statement gets the old or the new one.
 
 ## Assumptions
 
-- The plan compares ready select templates with redrawing the browser's own box, by keyboard use, phones, size and the work for 90 places, and picks one. A new outside library is allowed if its licence permits it.
+- The plan compares ready select templates with redrawing the browser's own box, by keyboard use, phones, size and the work for 95 places, and picks one. A new outside library is allowed if its licence permits it.
 - Search inside long lists is not part of this; a box can still be searched by first letters.
+- Turning a PDF into text or Markdown is out of scope.
 - Pickers that search on the server (people, problems) and menus that start an action are not select boxes and stay as they are.
 - The judges themselves, and what each checker does, do not change.
 - Out of scope: how the sample code and the check codes themselves are edited and saved. That stays as it is.
