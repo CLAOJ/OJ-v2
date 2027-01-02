@@ -135,6 +135,9 @@ func PDFLink(ctx context.Context, key, filename string) (link string, ok bool, e
 	return req.URL, true, nil
 }
 
+// MaxPDFBytes is how large the PDF of a statement may be.
+const MaxPDFBytes = 20 << 20
+
 // PDFKey maps a problem's stored pdf_url to its object key: v1-migrated
 // "/pdf/<uuid>.pdf" -> "pdf/<uuid>.pdf" (same layout as the v1 media dir, so a
 // plain rclone copy of it lines up); v2-native "statement.pdf" ->

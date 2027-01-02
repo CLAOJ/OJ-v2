@@ -26,6 +26,7 @@ var problemRefusals = []struct {
 	{problem.ErrProblemJudging, "code_judging", "code"},
 	{problem.ErrNameTooLong, "name_long", "name"},
 	{errStatementMissing, "statement_missing", "description"},
+	{problem.ErrStatementMissing, "statement_missing", "description"},
 	{problem.ErrPoints, "points", "points"},
 	{problem.ErrTimeLimit, "time_limit", "time_limit"},
 	{problem.ErrMemoryLimit, "memory_limit", "memory_limit"},

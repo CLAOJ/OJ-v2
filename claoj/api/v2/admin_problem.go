@@ -10,6 +10,7 @@ import (
 
 	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/db"
+	"github.com/CLAOJ/claoj/jobs"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/service/problem"
 	"github.com/CLAOJ/claoj/service/relations"
@@ -403,7 +404,7 @@ func AdminProblemUpdate(c *gin.Context) {
 	// ignored without their perm; a public problem needs change_public_visibility
 	// or (org-private and create_private_problem).
 	var cur models.Problem
-	if err := db.DB.Select("id", "code", "is_public", "is_organization_private", "is_full_markup", "time_limit", "memory_limit").
+	if err := db.DB.Select("id", "code", "is_public", "is_organization_private", "is_full_markup", "time_limit", "memory_limit", "pdf_url").
 		Where("code = ?", code).First(&cur).Error; err != nil {
 		c.JSON(http.StatusNotFound, apiUserError("problem not found"))
 		return
@@ -420,12 +421,16 @@ func AdminProblemUpdate(c *gin.Context) {
 			return
 		}
 	}
+	// They may take the PDF away, which they may also delete, but not name a file.
+	if auth.LimitedAuthor(c) && input.PdfURL != nil && *input.PdfURL != "" {
+		input.PdfURL = nil
+	}
 	// The suggester of a draft fills it in; the rest of the form is left as it is.
 	if auth.DraftSuggesterOnly(c) {
 		kept := input
 		input = problemUpdateInput{
 			Name: kept.Name, Description: kept.Description, Points: kept.Points, Partial: kept.Partial,
-			TimeLimit: kept.TimeLimit, MemoryLimit: kept.MemoryLimit, Summary: kept.Summary,
+			TimeLimit: kept.TimeLimit, MemoryLimit: kept.MemoryLimit, Summary: kept.Summary, PdfURL: kept.PdfURL,
 			TypeIDs: kept.TypeIDs, AddTypeIDs: kept.AddTypeIDs, RemoveTypeIDs: kept.RemoveTypeIDs,
 		}
 	}
@@ -435,7 +440,7 @@ func AdminProblemUpdate(c *gin.Context) {
 			return
 		}
 		// It stays in its organization, where they decide whether the members see it.
-		input.IsOrganizationPrivate, input.OrganizationIDs, input.PdfURL = nil, nil, nil
+		input.IsOrganizationPrivate, input.OrganizationIDs = nil, nil
 		input.SuggesterID, input.ClearSuggesterID = nil, false
 		canPriv = true
 	}
@@ -533,6 +538,9 @@ func AdminProblemUpdate(c *gin.Context) {
 		}
 		c.JSON(http.StatusBadRequest, atField(apiClientError(err), err))
 		return
+	}
+	if input.PdfURL != nil && *input.PdfURL != cur.PdfURL {
+		jobs.DropOldPDF(cur.ID, cur.Code, cur.PdfURL)
 	}
 
 	c.JSON(http.StatusOK, gin.H{

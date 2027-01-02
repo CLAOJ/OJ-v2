@@ -10,6 +10,7 @@ import (
 
 	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/db"
+	"github.com/CLAOJ/claoj/jobs"
 	"github.com/CLAOJ/claoj/media"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/storage"
@@ -35,7 +36,7 @@ type uploadPurpose struct {
 var (
 	purposeImage  = uploadPurpose{"image", storage.Public, media.MaxBytes, media.Exts, "media/"}
 	purposeAvatar = uploadPurpose{"avatar", storage.Public, 1 << 20, media.Exts, "avatars/"}
-	purposePDF    = uploadPurpose{"pdf", storage.Private, 20 << 20, map[string]string{"application/pdf": ".pdf"}, ""}
+	purposePDF    = uploadPurpose{"pdf", storage.Private, storage.MaxPDFBytes, map[string]string{"application/pdf": ".pdf"}, ""}
 )
 
 func (p uploadPurpose) tmpPrefix(profileID uint) string {
@@ -118,7 +119,14 @@ func commitUpload(c *gin.Context, p uploadPurpose, finalName string) (string, bo
 	ext, allowed := p.types[mime]
 	if !allowed || obj.Size > p.maxBytes || obj.Size == 0 {
 		_ = storage.Delete(ctx, p.bucket, req.Key)
-		c.JSON(http.StatusBadRequest, apiUserError("file is not an allowed type or is too large"))
+		status, body := http.StatusBadRequest, apiUserError("file is not an allowed type or is too large")
+		if p.name == purposePDF.name {
+			body["code"] = "not_pdf"
+			if allowed && obj.Size > 0 {
+				status, body["code"] = http.StatusRequestEntityTooLarge, "pdf_too_large"
+			}
+		}
+		c.JSON(status, body)
 		return "", false
 	}
 	final := p.prefix + finalName + ext
@@ -191,17 +199,13 @@ func AdminProblemPdfCommit(c *gin.Context) {
 	if !ok {
 		return
 	}
-	pdfURL := name + ".pdf"
+	pdfURL, old := name+".pdf", problem.PdfURL // Update changes the struct
 	if err := db.DB.Model(&problem).Update("pdf_url", pdfURL).Error; err != nil {
 		_ = storage.Delete(c.Request.Context(), storage.Private, key)
 		c.JSON(http.StatusInternalServerError, apiUserError("failed to update problem"))
 		return
 	}
-	// The previous v2 upload is now unreferenced (v1-migrated /pdf/ files are
-	// left alone: v1 may still point at them while both sites run).
-	if old := problem.PdfURL; old != "" && !strings.HasPrefix(old, "/") && old != pdfURL {
-		_ = storage.Delete(c.Request.Context(), storage.Private, storage.PDFKey(old, code))
-	}
+	jobs.DropOldPDF(problem.ID, code, old)
 	c.JSON(http.StatusOK, gin.H{"message": "PDF uploaded successfully", "pdf_url": pdfURL})
 }
 

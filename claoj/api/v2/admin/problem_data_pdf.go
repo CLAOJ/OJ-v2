@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/CLAOJ/claoj/db"
+	"github.com/CLAOJ/claoj/jobs"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/storage"
 	"github.com/gin-gonic/gin"
@@ -38,7 +39,7 @@ func AdminProblemPdfUpload(c *gin.Context) {
 	// Validate file extension
 	ext := strings.ToLower(filepath.Ext(file.Filename))
 	if ext != ".pdf" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "only PDF files are allowed"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "only PDF files are allowed", "code": "not_pdf"})
 		return
 	}
 
@@ -48,17 +49,19 @@ func AdminProblemPdfUpload(c *gin.Context) {
 		return
 	}
 	defer f.Close()
-	if storage.PDFEnabled() {
-		head := make([]byte, 512)
-		n, _ := io.ReadFull(f, head)
-		if http.DetectContentType(head[:n]) != "application/pdf" {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "only PDF files are allowed"})
-			return
-		}
-		if _, err := f.Seek(0, io.SeekStart); err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to read upload"})
-			return
-		}
+	if file.Size > storage.MaxPDFBytes {
+		c.JSON(http.StatusRequestEntityTooLarge, gin.H{"error": "the PDF is larger than 20 MB", "code": "pdf_too_large"})
+		return
+	}
+	head := make([]byte, 512)
+	n, _ := io.ReadFull(f, head)
+	if http.DetectContentType(head[:n]) != "application/pdf" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "only PDF files are allowed", "code": "not_pdf"})
+		return
+	}
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to read upload"})
+		return
 	}
 
 	old := problem.PdfURL      // storePDF changes the struct
@@ -75,9 +78,8 @@ func AdminProblemPdfUpload(c *gin.Context) {
 	resp := gin.H{"message": "PDF uploaded successfully", "pdf_url": problem.PdfURL}
 	if !storage.PDFEnabled() {
 		resp["pdf_path"] = filepath.Join("data", "problems", problemCode, problem.PdfURL)
-	} else if old != "" && !strings.HasPrefix(old, "/") {
-		_ = storage.DeletePDF(c.Request.Context(), storage.PDFKey(old, problemCode))
 	}
+	jobs.DropOldPDF(problem.ID, problemCode, old)
 	c.JSON(http.StatusOK, resp)
 }
 
@@ -91,45 +93,43 @@ type pdfError struct {
 func (e *pdfError) Error() string { return e.message + ": " + e.err.Error() }
 func (e *pdfError) Unwrap() error { return e.err }
 
-// storePDF stores the problem's statement, in the bucket or else in the problem's
-// data folder, and sets pdf_url in the row and in problem. A failed update leaves
-// no new file.
+// storePDF stores the problem's statement under a name of its own, in the bucket or
+// else in the problem's data folder, and sets pdf_url in the row and in problem. A
+// failed one leaves no new file, and the old file is never touched: jobs.DropOldPDF.
 func storePDF(ctx context.Context, problem *models.Problem, f io.ReadSeeker) error {
+	random := make([]byte, 8)
+	_, _ = rand.Read(random)
+	name := "statement-" + hex.EncodeToString(random) + ".pdf"
+	var undo func()
 	if storage.PDFEnabled() {
-		random := make([]byte, 8)
-		_, _ = rand.Read(random)
-		name := "statement-" + hex.EncodeToString(random) + ".pdf"
 		key := storage.PDFKey(name, problem.Code)
+		undo = func() { _ = storage.DeletePDF(context.WithoutCancel(ctx), key) }
 		if err := storage.PutPDF(ctx, key, f); err != nil {
-			// A request cancelled at the end can still have stored the object.
-			_ = storage.DeletePDF(context.WithoutCancel(ctx), key)
+			undo() // A request cancelled at the end can still have stored the object.
 			return &pdfError{http.StatusBadGateway, "failed to store PDF", err}
 		}
-		if err := db.DB.Model(problem).Update("pdf_url", name).Error; err != nil {
-			_ = storage.DeletePDF(context.WithoutCancel(ctx), key)
-			return &pdfError{http.StatusInternalServerError, "failed to update problem", err}
+	} else {
+		dataDir := filepath.Join("data", "problems", problem.Code)
+		if err := os.MkdirAll(dataDir, 0755); err != nil {
+			return &pdfError{http.StatusInternalServerError, "failed to create data directory", err}
 		}
-		return nil
+		path := filepath.Join(dataDir, name)
+		undo = func() { _ = os.Remove(path) }
+		out, err := os.Create(path)
+		if err == nil {
+			_, err = io.Copy(out, f)
+			err = errors.Join(err, out.Close())
+		}
+		if err != nil {
+			undo()
+			return &pdfError{http.StatusInternalServerError, "failed to save PDF file", err}
+		}
 	}
-
-	dataDir := filepath.Join("data", "problems", problem.Code)
-	if err := os.MkdirAll(dataDir, 0755); err != nil {
-		return &pdfError{http.StatusInternalServerError, "failed to create data directory", err}
-	}
-	name := "statement.pdf"
-	path := filepath.Join(dataDir, name)
-	out, err := os.Create(path)
-	if err == nil {
-		_, err = io.Copy(out, f)
-		err = errors.Join(err, out.Close())
-	}
-	if err != nil {
-		return &pdfError{http.StatusInternalServerError, "failed to save PDF file", err}
-	}
-	if err := db.DB.Model(problem).Update("pdf_url", name).Error; err != nil {
-		os.Remove(path)
+	if err := db.DB.Model(&models.Problem{}).Where("id = ?", problem.ID).Update("pdf_url", name).Error; err != nil {
+		undo()
 		return &pdfError{http.StatusInternalServerError, "failed to update problem", err}
 	}
+	problem.PdfURL = name
 	return nil
 }
 
@@ -154,26 +154,13 @@ func AdminProblemPdfDelete(c *gin.Context) {
 		return
 	}
 
-	// v2-native files live in the problem's data directory; v1 media paths are
-	// on the read-only v1 mount and only exist in object storage here.
-	if !strings.HasPrefix(problem.PdfURL, "/") {
-		pdfPath := filepath.Join("data", "problems", problemCode, problem.PdfURL)
-		if err := os.Remove(pdfPath); err != nil && !os.IsNotExist(err) {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete PDF file"})
-			return
-		}
-	}
-
-	if err := storage.DeletePDF(c.Request.Context(), storage.PDFKey(problem.PdfURL, problemCode)); err != nil {
-		c.JSON(http.StatusBadGateway, gin.H{"error": "failed to delete stored PDF"})
-		return
-	}
-
-	// Clear the pdf_url field
+	// The row first: a file that is left does no harm, and a problem without its file does.
+	old := problem.PdfURL
 	if err := db.DB.Model(&problem).Update("pdf_url", "").Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update problem"})
 		return
 	}
+	jobs.DropOldPDF(problem.ID, problemCode, old)
 
 	c.JSON(http.StatusOK, gin.H{"message": "PDF deleted successfully"})
 }

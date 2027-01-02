@@ -47,6 +47,7 @@ var (
 	ErrFieldTooLong          = errors.New("problem: field value too long")
 	ErrClarificationNotFound = errors.New("problem: clarification not found")
 	ErrInvalidVisibilityMode = errors.New("problem: invalid visibility mode")
+	ErrStatementMissing      = errors.New("problem: without its PDF the statement would be empty")
 	ErrInvalidPdfURL         = errors.New("problem: pdf_url must be a bare file name or /pdf/<file>")
 )
 
